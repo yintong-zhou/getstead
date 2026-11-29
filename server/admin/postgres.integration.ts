@@ -143,16 +143,17 @@ test("a created user signs in with the temporary password and is locked to the p
   assert.equal((await call(other, login.token)).status, 200);
 });
 
-test("reset clears sessions and 2FA, and an admin cannot act on their own account", async () => {
+test("reset clears sessions but keeps 2FA, and an admin cannot act on their own account", async () => {
   const actor = await user({ admin: true, totp: true });
   const target = await user({ totp: true });
   const token = await session(target.id);
   const { temporaryPassword } = await resetUserPassword(actor.id, target.id);
   assert.equal(await readSession(token), null);
   const row = await owner.user.findUniqueOrThrow({ where: { id: target.id } });
-  assert.equal(row.totpSecret, null);
+  assert.notEqual(row.totpSecret, null);
   assert.equal(row.mustChangePassword, true);
-  assert.equal((await signIn(target.email, temporaryPassword)).status, "ok");
+  // The temporary password alone leads to the second factor, never to a session.
+  assert.equal((await signIn(target.email, temporaryPassword)).status, "mfa");
 
   await rejectsApi(resetUserPassword(actor.id, actor.id), 422, "self_action");
   await rejectsApi(setUserDisabled(actor.id, actor.id, true), 422, "self_action");

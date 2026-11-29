@@ -143,10 +143,18 @@ test("rate limiting stops subsequent cache misses during the cooldown", async ()
 
 test("the shared budget counts every attempt in the rolling window, including failures", async () => {
   const { api, calls } = market(async () => { throw new Error("offline"); });
-  for (let i = 0; i < 26; i++) await api.searchMarket("Example " + i, now);
-  assert.equal(calls.length, 25);
+  for (let i = 0; i < 16; i++) await api.searchMarket("Example " + i, now);
+  assert.equal(calls.length, 15);
   await api.searchMarket("Another", new Date(now.getTime() + 24 * hour));
-  assert.equal(calls.length, 26);
+  assert.equal(calls.length, 16);
+});
+
+test("searches cannot starve quotes: the last 10 requests of the budget are kept for quotes", async () => {
+  const { api, calls } = market(async () => { throw new Error("offline"); });
+  for (let i = 0; i < 20; i++) await api.searchMarket("Example " + i, now);
+  assert.equal(calls.length, 15);
+  await api.marketQuote(listing, now);
+  assert.equal(calls.length, 16);
 });
 
 test("historical market closes retain their dated EUR conversions", async () => {

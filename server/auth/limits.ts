@@ -3,7 +3,7 @@ import { digestRateLimitSubject } from "./crypto.ts";
 import { db } from "./database.ts";
 
 /** `phase` is a VarChar(8) column: "waitlist" is exactly 8 characters. */
-export async function reserveAttempt(phase: "password" | "mfa" | "waitlist" | "logo", value: string) {
+export async function reserveAttempt(phase: "password" | "reauth" | "mfa" | "waitlist" | "logo", value: string) {
   const subject = digestRateLimitSubject(encryptionKey(), value);
   const reserved = await db().$executeRaw`
     INSERT INTO stead_auth_limits AS limits (phase, subject_digest, attempts, window_until)

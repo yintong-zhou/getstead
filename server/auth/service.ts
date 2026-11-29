@@ -2,7 +2,7 @@ import { verify } from "otplib";
 import type { Prisma, User } from "../../db/generated/client.ts";
 import { recordError } from "../admin/logs.ts";
 import { encryptionKey } from "./config.ts";
-import { decryptSecret, digestToken, newToken, verifyPassword, TOTP_EPOCH_TOLERANCE } from "./crypto.ts";
+import { decryptSecret, digestRateLimitSubject, digestToken, newToken, verifyPassword, TOTP_EPOCH_TOLERANCE } from "./crypto.ts";
 import { db } from "./database.ts";
 import { reserveAttempt } from "./limits.ts";
 
@@ -39,8 +39,10 @@ async function createSession(tx: Prisma.TransactionClient, userId: string) {
 export async function signIn(email: string, password: string) {
   const user = await db().user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
 
-  // Unknown addresses share a budget and cannot create unbounded limiter rows.
-  if (!await reserveAttempt("password", user?.id ?? "unknown-account")) {
+  // An unknown address uses one of 4096 keyed buckets, so it is limited after 5 tries like a real account (no
+  // existence oracle) while limiter rows stay bounded. The key keeps an attacker from picking a bucket offline.
+  const subject = user?.id ?? `unknown:${digestRateLimitSubject(encryptionKey(), email).readUInt16BE(0) & 0xfff}`;
+  if (!await reserveAttempt("password", subject)) {
     return { status: "limited", userId: user?.id ?? null } as const;
   }
 

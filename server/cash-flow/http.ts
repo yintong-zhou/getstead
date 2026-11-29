@@ -50,7 +50,7 @@ async function failure(error: unknown, request: NextRequest, userId: string | un
   await recordEvent({
     kind: "ERROR", code: typeof code === "string" ? code : errorClass,
     route: request.nextUrl.pathname, method: request.method, userId,
-  });
+  }, 10 * 60_000);
   return json({ error: "internal" }, 500);
 }
 

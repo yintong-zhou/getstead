@@ -31,7 +31,7 @@ export async function updateDisplayName(userId: string, input: unknown): Promise
 
 async function verifiedHash(userId: string, password: unknown) {
   if (!validPasswordInput(password)) throw new ApiError(422, "validation", "currentPassword");
-  if (!await reserveAttempt("password", userId)) throw new ApiError(429, "limited");
+  if (!await reserveAttempt("reauth", userId)) throw new ApiError(429, "limited");
   const user = await db().user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
   if (!await verifyPassword(password, user?.passwordHash ?? null) || !user) throw invalidCredential();
   return user.passwordHash;
