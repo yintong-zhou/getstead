@@ -203,6 +203,7 @@ export async function listRecurring(userId: string, params: URLSearchParams, now
 export async function occurrenceCandidates(userId: string, params: URLSearchParams) {
   const templateId = queryUuid(params.get("templateId"), "templateId");
   const dueDate = parseIsoDate(params.get("dueDate"));
+  if (dueDate && (dueDate < "2000-01-01" || dueDate > "2100-12-31")) throw new ApiError(422, "validation", "dueDate");
   if (!templateId || !dueDate) throw new ApiError(422, "validation", templateId ? "dueDate" : "templateId");
   const paging = candidatePaging(params);
   const template = await db().recurringTemplate.findUnique({ where: { userId_id: { userId, id: templateId } } });

@@ -20,6 +20,8 @@ const PRICE_TTL_MS = 4 * HOUR;
 const EMPTY_TTL_MS = 30 * 60_000;
 const WINDOW_MS = 24 * HOUR;
 const MAX_ATTEMPTS = 25;
+// Searches (user-triggered) may use only the first 15 of the 25 daily requests, so quotes and FX keep a reserve.
+const SEARCH_MAX_ATTEMPTS = 15;
 const COOLDOWN_MS = 15 * 60_000;
 const KEEP_REQUESTS_MS = 48 * HOUR;
 const MAX_FX_GAP_DAYS = 7;
@@ -150,7 +152,7 @@ export function createMarketData(deps: Deps) {
       const ttl = row?.payload == null ? EMPTY_TTL_MS : operation === "search" ? TTL_MS : PRICE_TTL_MS;
       if (row && row.attemptedAt.getTime() > now.getTime() - ttl) return { kind: "fresh", payload: row.payload };
       if (await tx.throttledSince(new Date(now.getTime() - COOLDOWN_MS))) return { kind: "blocked" };
-      if (await tx.requestsSince(new Date(now.getTime() - WINDOW_MS)) >= MAX_ATTEMPTS) return { kind: "blocked" };
+      if (await tx.requestsSince(new Date(now.getTime() - WINDOW_MS)) >= (operation === "search" ? SEARCH_MAX_ATTEMPTS : MAX_ATTEMPTS)) return { kind: "blocked" };
       const requestId = randomUUID();
       await tx.prune(new Date(now.getTime() - KEEP_REQUESTS_MS));
       await tx.addRequest(requestId, now);

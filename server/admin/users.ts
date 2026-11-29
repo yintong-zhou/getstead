@@ -97,8 +97,9 @@ function notSelf(actorId: string, userId: string) {
 }
 
 /**
- * Replaces the password with a temporary one (returned once), clears two-step verification and
- * signs the user out everywhere, like the owner CLI reset. The user must choose a new password next.
+ * Replaces the password with a temporary one (returned once) and signs the user out everywhere. Two-step
+ * verification is kept: the temporary password alone must never open a session, or the admin could sign in
+ * as the user. A user who lost their authenticator is recovered with the owner CLI reset.
  */
 export async function resetUserPassword(actorId: string, userId: string) {
   notSelf(actorId, userId);
@@ -107,7 +108,7 @@ export async function resetUserPassword(actorId: string, userId: string) {
   await db().$transaction(async (tx) => {
     const [user] = await tx.user.updateManyAndReturn({
       where: { id: userId },
-      data: { passwordHash, totpSecret: null, lastTotpStep: null, mustChangePassword: true },
+      data: { passwordHash, mustChangePassword: true },
       select: { id: true },
     });
     if (!user) throw notFound();

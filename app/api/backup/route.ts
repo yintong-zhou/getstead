@@ -16,7 +16,7 @@ const event = { kind: "SECURITY", route: "/api/backup" } as const;
 
 export const GET = api(async ({ userId }) => {
   const backup = await exportBackup(userId);
-  await recordEvent({ ...event, code: "backup_exported", method: "GET", userId });
+  await recordEvent({ ...event, code: "backup_exported", method: "GET", userId }, 60_000);
   return new NextResponse(JSON.stringify(backup), { headers: {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Disposition": `attachment; filename="getstead-backup-${romeToday()}.json"`,
