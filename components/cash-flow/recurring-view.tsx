@@ -85,7 +85,7 @@ function DueRow({ locale, template, dueDate, today }: { locale: Locale; template
   );
 }
 
-function NewTemplate({ locale, today, accounts, categories }: Pick<Props, "locale" | "today" | "accounts" | "categories">) {
+function NewTemplate({ locale, today, accounts, categories, onDone }: Pick<Props, "locale" | "today" | "accounts" | "categories"> & { onDone: () => void }) {
   const copy = cashFlowCopy[locale];
   const ids = useId();
   const { pending, notice, run, setNotice } = useAction(locale);
@@ -107,15 +107,11 @@ function NewTemplate({ locale, today, accounts, categories }: Pick<Props, "local
       startDate: String(data.get("startDate")),
       ...(data.get("endDate") ? { endDate: String(data.get("endDate")) } : {}),
     }), copy.templateSaved);
-    if (result) form.reset();
+    if (result) onDone();
   }
 
-  if (active.length === 0) return null;
-
   return (
-    <section className="card" aria-labelledby="new-template-title">
-      <h2 id="new-template-title">{copy.newTemplate}</h2>
-      <form className="movement-form" onSubmit={submit}>
+    <form className="movement-form" aria-label={copy.newTemplate} onSubmit={submit}>
         <div className="form-grid">
           <div className="form-field wide">
             <label htmlFor={`${ids}description`}>{copy.description}</label>
@@ -152,10 +148,10 @@ function NewTemplate({ locale, today, accounts, categories }: Pick<Props, "local
         </div>
         <div className="form-actions">
           <button className="button button-solid" type="submit" disabled={pending}>{pending ? copy.saving : copy.addTemplate}</button>
+          <button className="button button-quiet" type="button" onClick={onDone}>{copy.cancel}</button>
         </div>
         <NoticeLine notice={notice} />
       </form>
-    </section>
   );
 }
 
@@ -165,6 +161,7 @@ export function RecurringView(props: Props) {
   const { pending, notice, run } = useAction(locale);
   const { confirm, dialog } = useConfirm(copy.cancel);
   const [showArchived, setShowArchived] = useState(false);
+  const [adding, setAdding] = useState(false);
   const archivedId = useId();
   const byId = new Map(templates.map((template) => [template.id, template]));
   const accountName = new Map(accounts.map((account) => [account.id, account.name]));
@@ -239,7 +236,15 @@ export function RecurringView(props: Props) {
       </section>
 
       <section className="card stack-half" aria-labelledby="templates-title">
-        <h2 id="templates-title">{copy.templatesSection}</h2>
+        <header className="card-head">
+          <h2 id="templates-title">{copy.templatesSection}</h2>
+          {accounts.some((account) => !account.archived) && (
+            <button className="icon-button" type="button" aria-label={copy.newTemplate} aria-expanded={adding} onClick={() => setAdding((value) => !value)}>
+              <Icon name="plus" size={20} />
+            </button>
+          )}
+        </header>
+        {adding && <NewTemplate locale={locale} today={today} accounts={accounts} categories={props.categories} onDone={() => setAdding(false)} />}
         {active.length === 0 ? <p className="empty-inline">{copy.templatesEmpty}</p> : <ul className="rows">{active.map(renderTemplate)}</ul>}
         <label className="recurring-archive-filter">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.currentTarget.checked)} />
@@ -251,7 +256,6 @@ export function RecurringView(props: Props) {
         </section>}
       </section>
 
-      <NewTemplate locale={locale} today={today} accounts={accounts} categories={props.categories} />
       {dialog}
     </div>
   );
