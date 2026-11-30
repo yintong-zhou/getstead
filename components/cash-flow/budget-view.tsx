@@ -111,11 +111,27 @@ function LimitForm({ locale, row, month, currentMonth, onDone }: {
   );
 }
 
-export function BudgetView({ locale, month, currentMonth, rows }: { locale: Locale; month: string; currentMonth: string; rows: BudgetRow[] }) {
-  return <BudgetMonth key={month} locale={locale} month={month} currentMonth={currentMonth} rows={rows} />;
+type ViewProps = { locale: Locale; month: string; currentMonth: string; rows: BudgetRow[]; accrualBasis: boolean };
+
+export function BudgetView(props: ViewProps) {
+  return <BudgetMonth key={props.month} {...props} />;
 }
 
-function BudgetMonth({ locale, month, currentMonth, rows }: { locale: Locale; month: string; currentMonth: string; rows: BudgetRow[] }) {
+/** Cash or accrual basis for the whole app: a user setting, so totals and charts follow it too. */
+function BasisToggle({ locale, accrualBasis }: { locale: Locale; accrualBasis: boolean }) {
+  const copy = cashFlowCopy[locale];
+  const { pending, notice, run } = useAction(locale);
+  return <>
+    <button className="button archived-filter" type="button" role="switch" aria-checked={accrualBasis} aria-describedby="basis-hint" disabled={pending}
+      onClick={() => void run(() => call("PATCH", "/settings", { accrualBasis: !accrualBasis }))}>
+      {copy.basisToggle}
+      <span className="archived-filter-track" aria-hidden="true" />
+    </button>
+    <NoticeLine notice={notice} />
+  </>;
+}
+
+function BudgetMonth({ locale, month, currentMonth, rows, accrualBasis }: ViewProps) {
   const copy = cashFlowCopy[locale];
   const frozen = month < currentMonth;
   const link = (target: string) => `/${locale}/budget?month=${target}`;
@@ -133,7 +149,9 @@ function BudgetMonth({ locale, month, currentMonth, rows }: { locale: Locale; mo
             <time className="month-nav-label" dateTime={month}>{formatMonth(month, locale)}</time>
             <Step href={month < LAST_MONTH ? link(addMonths(month, 1)) : null} label={copy.nextMonth} direction="next" disabledLabel={copy.lastMonth} />
           </nav>
+          <BasisToggle locale={locale} accrualBasis={accrualBasis} />
         </div>
+        <p className="hint" id="basis-hint">{copy.basisHint}</p>
         <p className="hint">{copy.refundNote}</p>
         {frozen && <p className="hint">{copy.pastMonthNote}</p>}
 

@@ -26,11 +26,11 @@ import { ApiError } from "./errors.ts";
 import { api } from "./http.ts";
 import {
   createMovement, createTransfer, getMovement, listMovements, listMovementsPage, pairMovements, transferCandidates,
-  unpairTransfer, updateMovement,
+  unpairTransfer, updateMovement, setSpread, closeSpread,
   type MovementDto,
 } from "./movements.ts";
 import { createTemplate, deleteTemplate, listRecurring, occurrenceCandidates, resolveOccurrence, updateTemplate } from "./recurring.ts";
-import { monthSummary } from "./reports.ts";
+import { monthSummary, trend } from "./reports.ts";
 import { createRule, deleteRule, listRules, suggestForDescription } from "./rules.ts";
 import { deleteCheck, getNetWorth, listChecks, listPensions, recordCheck } from "../net-worth/service.ts";
 import { changeEmail, changePassword, getProfile, updateDisplayName } from "../profile/service.ts";
@@ -1443,4 +1443,51 @@ test("register page size and total cover all matching active rows, not just the 
   const expenses = await listMovementsPage(user, new URLSearchParams({ month: "2026-10", direction: "out", pageSize: "30" }));
   assert.equal(expenses.totalCents, -2100);
   await rejectsApi(listMovementsPage(user, new URLSearchParams({ pageSize: "15" })), 422, "validation");
+});
+
+test("an accrual basis spreads a prepaid expense over its months, including ones booked before the window", async () => {
+  const user = await newUser();
+  const bank = await createAccount(user, { name: "Bank", type: "CHECKING" });
+  const gym = await createCategory(user, { name: "Gym", kind: "EXPENSE" });
+  const salary = await createCategory(user, { name: "Salary", kind: "INCOME" });
+  const paid = await createMovement(user, { accountId: bank.id, bookingDate: "2026-03-10", description: "Gym 12 months", amountCents: -60_000, categoryId: gym.id });
+  const spread = await setSpread(user, paid.id, { months: 12 });
+  assert.deepEqual(spread.spread, { months: 12, closedOn: null });
+
+  // Cash basis (the default) is unchanged: the whole payment lands in March.
+  assert.equal((await monthSummary(user, "2026-03")).expenseCents, 60_000);
+  assert.equal((await monthSummary(user, "2026-11")).expenseCents, 0);
+
+  await updateCashReporting(user, { accrualBasis: true });
+  assert.equal((await monthSummary(user, "2026-03")).expenseCents, 5_000);
+  assert.equal((await monthSummary(user, "2026-11")).expenseCents, 5_000, "a payment booked eight months earlier still counts");
+  assert.equal((await getBudget(user, "2026-11")).rows.find((row) => row.categoryId === gym.id)?.spentCents, 5_000);
+  assert.equal((await monthSummary(user, "2027-03")).expenseCents, 0, "the spread ends after twelve months");
+  assert.deepEqual((await trend(user, "2026-12", 3)).map((month) => month.expenseCents), [5_000, 5_000, 5_000]);
+
+  // Guards: a spread stays an expense outside any transfer.
+  await assert.rejects(updateMovement(user, paid.id, { amountCents: 60_000 }), { code: "spread" });
+  await assert.rejects(updateMovement(user, paid.id, { categoryId: salary.id }), { code: "spread" });
+  const income = await createMovement(user, { accountId: bank.id, bookingDate: "2026-03-10", description: "Pay", amountCents: 1_000 });
+  await assert.rejects(setSpread(user, income.id, { months: 12 }), { code: "spread" });
+  await assert.rejects(setSpread(user, paid.id, { months: 61 }), { code: "validation" });
+
+  // Early close in June with a 200 EUR refund: June carries the unused 400 EUR (July to February) minus the refund.
+  await assert.rejects(closeSpread(user, paid.id, { closedOn: "2027-03-01", refundCents: 0 }), { code: "validation" });
+  await assert.rejects(closeSpread(user, paid.id, { closedOn: "2026-06-15", refundCents: 60_001, description: "Refund" }), { code: "validation" });
+  const closed = await closeSpread(user, paid.id, { closedOn: "2026-06-15", refundCents: 20_000, description: "Refund: gym" });
+  assert.equal(closed.spread?.closedOn, "2026-06-15");
+  assert.equal((await monthSummary(user, "2026-05")).expenseCents, 5_000);
+  assert.equal((await monthSummary(user, "2026-06")).expenseCents, 5_000 + 40_000 - 20_000);
+  assert.equal((await monthSummary(user, "2026-07")).expenseCents, 0);
+  const refund = (await listMovements(user, new URLSearchParams({ month: "2026-06" }))).find((row) => row.amountCents === 20_000);
+  assert.equal(refund?.categoryId, gym.id);
+  await assert.rejects(closeSpread(user, paid.id, { closedOn: "2026-07-01", refundCents: 0 }), { code: "spread" });
+
+  // Reopening restores the full spread; removing it returns the payment to its booking month.
+  await setSpread(user, paid.id, { months: 12 });
+  assert.equal((await monthSummary(user, "2026-11")).expenseCents, 5_000);
+  assert.equal((await setSpread(user, paid.id, { months: null })).spread, null);
+  assert.equal((await monthSummary(user, "2026-03")).expenseCents, 60_000);
+  await updateCashReporting(user, { accrualBasis: false });
 });

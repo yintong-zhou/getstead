@@ -1,6 +1,6 @@
 // Deterministic finance rules. Pure functions over integer cents: no database, clock or locale.
 
-import { type Month } from "./dates.ts";
+import { addMonths, type Month } from "./dates.ts";
 
 export type CategoryKindName = "EXPENSE" | "INCOME";
 
@@ -79,6 +79,37 @@ export function applicableLimit(rows: readonly LimitRow[], month: Month) {
 /** Positive variance means room left; negative means over the limit. */
 export function varianceOf(limitCents: number | null, spentCents: number) {
   return limitCents === null ? null : limitCents - spentCents;
+}
+
+// ---- Spread (accrual) expenses -------------------------------------------------------------------
+
+export const SPREAD_MIN_MONTHS = 2;
+export const SPREAD_MAX_MONTHS = 60;
+
+/**
+ * The monthly shares of a spread movement, from its booking month. Shares differ by at most one cent:
+ * the leftover cents go one each to the first months, so they always add up to the exact amount.
+ * After an early close, every share past the close month collapses into the close month.
+ */
+export function spreadShares(amountCents: number, start: Month, months: number, closedIn: Month | null = null) {
+  const sign = Math.sign(amountCents);
+  const base = Math.floor(Math.abs(amountCents) / months);
+  const extra = Math.abs(amountCents) % months;
+  const last = closedIn === null || closedIn < start ? null : closedIn;
+  const shares: { month: Month; cents: number }[] = [];
+  for (let index = 0; index < months; index++) {
+    const month = addMonths(start, index);
+    const cents = sign * (base + (index < extra ? 1 : 0));
+    if (last !== null && month > last) shares[shares.length - 1].cents += cents;
+    else shares.push({ month, cents });
+  }
+  return shares;
+}
+
+/** The part of a spread not yet used by the end of `closeMonth`, as a positive amount: the suggested refund. */
+export function spreadRemaining(amountCents: number, start: Month, months: number, closeMonth: Month) {
+  return Math.abs(spreadShares(amountCents, start, months).filter((share) => share.month > closeMonth)
+    .reduce((sum, share) => sum + share.cents, 0));
 }
 
 // ---- Category rules ----------------------------------------------------------------------------

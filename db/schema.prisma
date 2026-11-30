@@ -24,6 +24,8 @@ model User {
   disabledAt   DateTime?        @map("disabled_at") @db.Timestamptz(3)
   mustChangePassword Boolean    @default(false) @map("must_change_password")
   excludeCash  Boolean          @default(false) @map("exclude_cash")
+  /// Totals, budgets and trends spread prepaid expenses over their months (accrual) instead of the payment day (cash).
+  accrualBasis Boolean          @default(false) @map("accrual_basis")
   events       EventLog[]       @relation("EventSubject")
   actions      EventLog[]       @relation("EventActor")
   challenges   LoginChallenge[]
@@ -272,6 +274,10 @@ model Movement {
   voidedAt    DateTime?            @map("voided_at") @db.Timestamptz(3)
   transferId  String?              @map("transfer_id") @db.Uuid
   transferLeg TransferLeg?         @map("transfer_leg")
+  /// Accrual: the expense is spread evenly over this many months from its booking month (2 to 60).
+  spreadMonths   Int?              @map("spread_months")
+  /// Accrual: an early close. Shares after this date's month collapse into it. Only set with spreadMonths.
+  spreadClosedOn DateTime?         @map("spread_closed_on") @db.Date
   createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   user        User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   account     Account              @relation(fields: [userId, accountId], references: [userId, id], onDelete: Restrict)

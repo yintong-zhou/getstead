@@ -10,7 +10,7 @@ GRANT UPDATE (expires_at) ON public.stead_sessions TO stead_auth_app; -- sliding
 GRANT SELECT, INSERT, UPDATE ON public.stead_auth_limits TO stead_auth_app;
 
 -- Profile (M0 follow-up)
-GRANT UPDATE (email, password_hash, display_name, exclude_cash) ON public.stead_users TO stead_auth_app;
+GRANT UPDATE (email, password_hash, display_name, exclude_cash, accrual_basis) ON public.stead_users TO stead_auth_app;
 
 -- Cash flow and budget (M1). Least privilege: no table is TRUNCATE-able, rows that carry history
 -- are never DELETEd (movements are voided instead; an account or a category is
@@ -21,8 +21,8 @@ GRANT SELECT, INSERT ON public.stead_accounts, public.stead_categories, public.s
 GRANT UPDATE (name, type, institution, archived_at), DELETE ON public.stead_accounts TO stead_auth_app;
 GRANT SELECT, INSERT, UPDATE (image_enc), DELETE ON public.stead_account_logos TO stead_auth_app;
 GRANT UPDATE (name, archived_at), DELETE ON public.stead_categories TO stead_auth_app;
-GRANT UPDATE (account_id, category_id, booking_date, description_enc, amount_cents, voided_at, transfer_id, transfer_leg)
-  ON public.stead_movements TO stead_auth_app;
+GRANT UPDATE (account_id, category_id, booking_date, description_enc, amount_cents, voided_at, transfer_id, transfer_leg,
+  spread_months, spread_closed_on) ON public.stead_movements TO stead_auth_app;
 GRANT DELETE ON public.stead_recurring_templates TO stead_auth_app;
 GRANT UPDATE (account_id, category_id, description_enc, amount_cents, end_date, archived_at, deleted_at)
   ON public.stead_recurring_templates TO stead_auth_app;
@@ -68,7 +68,7 @@ REVOKE UPDATE (kind, title_enc, due_date, amount_cents, approved_on, table_id, b
 -- Admin (M5). Users are created with a column list that leaves out `role` (Prisma sends `user_id`,
 -- `created_at` and the static defaults `must_change_password` and `exclude_cash` itself), and `role` is never
 -- updatable: promotion to admin only happens through the owner CLI on the admin connection.
-GRANT INSERT (user_id, email, display_name, password_hash, must_change_password, exclude_cash, created_at) ON public.stead_users TO stead_auth_app;
+GRANT INSERT (user_id, email, display_name, password_hash, must_change_password, exclude_cash, accrual_basis, created_at) ON public.stead_users TO stead_auth_app;
 GRANT UPDATE (disabled_at, must_change_password, last_login_at) ON public.stead_users TO stead_auth_app;
 GRANT SELECT, INSERT, DELETE ON public.stead_event_logs TO stead_auth_app;
 

@@ -6,6 +6,7 @@ import { BudgetView } from "@/components/cash-flow/budget-view";
 import { cashFlowCopy } from "@/components/cash-flow/copy";
 import { readPageUser } from "@/server/auth/page-access";
 import { getBudget } from "@/server/cash-flow/budget";
+import { getCashReporting } from "@/server/cash-flow/cash-settings";
 import { monthOf, parseMonth, romeToday } from "@/server/cash-flow/dates";
 import { isLocale } from "@/server/locale";
 
@@ -29,9 +30,9 @@ export default async function BudgetPage({ params, searchParams }: Props) {
 
   const currentMonth = monthOf(romeToday());
   const month = parseMonth((await searchParams).month) ?? currentMonth;
-  let budget;
+  let budget, settings;
   try {
-    budget = await getBudget(user.userId, month);
+    [budget, settings] = await Promise.all([getBudget(user.userId, month), getCashReporting(user.userId)]);
   } catch {
     return <UnavailableNotice locale={locale} path="/budget" />;
   }
@@ -39,7 +40,7 @@ export default async function BudgetPage({ params, searchParams }: Props) {
   const copy = cashFlowCopy[locale];
   return (
     <AppShell locale={locale} current="budget" title={copy.budgetTitle} subtitle={copy.budgetIntro} query={`?month=${month}`} profile={user.profile}>
-      <BudgetView locale={locale} month={month} currentMonth={currentMonth} rows={budget.rows} />
+      <BudgetView locale={locale} month={month} currentMonth={currentMonth} rows={budget.rows} accrualBasis={settings.accrualBasis} />
     </AppShell>
   );
 }

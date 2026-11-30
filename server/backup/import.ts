@@ -123,6 +123,11 @@ function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>) {
   const legs = new Map<string, Row[]>();
   rows.movements.forEach((movement, index) => {
     if ((movement.transferId === null) !== (movement.transferLeg === null)) invalid(`movements[${index}].transferLeg`);
+    // Mirrors the spread CHECK constraints: only a live expense outside a transfer, closed no earlier than booked.
+    if (movement.spreadMonths !== null && ((movement.amountCents as number) >= 0 || movement.transferId !== null)) invalid(`movements[${index}].spreadMonths`);
+    if (movement.spreadClosedOn !== null && (movement.spreadMonths === null || (movement.spreadClosedOn as string) < (movement.bookingDate as string))) {
+      invalid(`movements[${index}].spreadClosedOn`);
+    }
     if (movement.transferId !== null) legs.set(movement.transferId as string, [...legs.get(movement.transferId as string) ?? [], movement]);
   });
   // A transfer left without legs (after unpairing) is harmless; one with legs needs exactly OUT + IN.

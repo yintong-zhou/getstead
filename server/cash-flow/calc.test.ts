@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  applicableLimit, counts, matchRule, normalizePhrase, spentByCategory, summarize, varianceOf,
+  applicableLimit, counts, matchRule, normalizePhrase, spentByCategory, spreadRemaining, spreadShares, summarize, varianceOf,
   type CalcMovement, type LimitRow,
 } from "./calc.ts";
 
@@ -107,4 +107,29 @@ test("the longest matching phrase wins and ties resolve deterministically", () =
   ];
   assert.equal(matchRule("bar gym", tied)?.categoryId, "2");
   assert.equal(matchRule("bar gym", [...tied].reverse())?.categoryId, "2");
+});
+
+test("a spread splits an expense into shares that differ by at most a cent and add up exactly", () => {
+  const shares = spreadShares(-10_000, "2026-11", 12);
+  assert.equal(shares.length, 12);
+  assert.deepEqual(shares.slice(0, 5).map((share) => share.cents), [-834, -834, -834, -834, -833]);
+  assert.equal(shares.reduce((sum, share) => sum + share.cents, 0), -10_000);
+  assert.deepEqual([shares[0].month, shares[1].month, shares[11].month], ["2026-11", "2026-12", "2027-10"]);
+  assert.deepEqual(spreadShares(-60_000, "2026-01", 12).map((share) => share.cents), Array(12).fill(-5_000));
+});
+
+test("closing a spread early collapses the later shares into the close month", () => {
+  const shares = spreadShares(-60_000, "2026-01", 12, "2026-04");
+  assert.deepEqual(shares, [
+    { month: "2026-01", cents: -5_000 }, { month: "2026-02", cents: -5_000 },
+    { month: "2026-03", cents: -5_000 }, { month: "2026-04", cents: -45_000 },
+  ]);
+  assert.deepEqual(spreadShares(-10_001, "2026-01", 3, "2026-01"), [{ month: "2026-01", cents: -10_001 }]);
+  assert.equal(spreadShares(-10_000, "2026-01", 12, "2030-01").length, 12, "a close after the end changes nothing");
+});
+
+test("the suggested refund is the unused part after the close month", () => {
+  assert.equal(spreadRemaining(-60_000, "2026-01", 12, "2026-04"), 40_000);
+  assert.equal(spreadRemaining(-10_000, "2026-11", 12, "2026-11"), 10_000 - 834);
+  assert.equal(spreadRemaining(-10_000, "2026-11", 12, "2027-10"), 0);
 });

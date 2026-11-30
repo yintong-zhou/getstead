@@ -4,7 +4,8 @@ import { DateField } from "../date-field";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { AccountDto, CategoryDto } from "@/server/cash-flow/catalog";
-import { FIRST_MONTH, LAST_MONTH } from "@/server/cash-flow/dates";
+import { SPREAD_MAX_MONTHS, SPREAD_MIN_MONTHS, spreadRemaining } from "@/server/cash-flow/calc";
+import { FIRST_MONTH, LAST_MONTH, addDays, monthOf, monthStart } from "@/server/cash-flow/dates";
 import type { MovementDto } from "@/server/cash-flow/movements";
 import { type Locale } from "@/server/locale";
 import { addMonths, formatDay, formatMonth } from "../format";
@@ -12,7 +13,7 @@ import { categoryIcon } from "../category-icon";
 import { Icon } from "../icon";
 import { Select, type SelectGroup } from "../select";
 import { amountInputProps } from "../amount-input";
-import { editableEuros, parseEuros } from "../money";
+import { editableEuros, parseEuros, parseLimit } from "../money";
 import { call } from "./api";
 import { cashFlowCopy, type CashFlowCopy } from "./copy";
 import { currentSuggestion, movementBody, type Suggestion } from "./movement-body";
@@ -37,6 +38,7 @@ type Props = {
   transfers: MovementDto[];
   summary: { incomeCents: number; expenseCents: number; netCents: number };
   excludeCash: boolean;
+  accrualBasis: boolean;
   show: 3 | 5;
 };
 
@@ -446,6 +448,98 @@ function EditForm({ locale, movement, accounts, categories, onDone }: {
   );
 }
 
+/** Sets the number of months a prepaid expense is spread over (accrual basis). */
+function SpreadForm({ locale, movement, onDone }: { locale: Locale; movement: MovementDto; onDone: () => void }) {
+  const copy = cashFlowCopy[locale];
+  const ids = useId();
+  const { pending, notice, run, setNotice } = useAction(locale);
+  const [months, setMonths] = useState(String(movement.spread?.months ?? 12));
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = Number(months);
+    if (!Number.isInteger(value) || value < SPREAD_MIN_MONTHS || value > SPREAD_MAX_MONTHS) {
+      return setNotice({ kind: "error", text: `${copy.errors.validation} (${copy.fields.months})` });
+    }
+    if (await run(() => call("PUT", `/movements/${movement.id}/spread`, { months: value }), copy.spreadSaved)) onDone();
+  }
+
+  return (
+    <form className="movement-form edit-form" onSubmit={submit}>
+      <div className="form-grid">
+        <div className="form-field">
+          <label htmlFor={`${ids}months`}>{copy.spreadMonths}</label>
+          <input id={`${ids}months`} className="field" type="number" inputMode="numeric" min={SPREAD_MIN_MONTHS} max={SPREAD_MAX_MONTHS} step={1}
+            value={months} onChange={(event) => setMonths(event.target.value)} required aria-describedby={`${ids}hint`} />
+        </div>
+      </div>
+      <p id={`${ids}hint`} className="hint">{copy.spreadHint}</p>
+      <div className="form-actions">
+        <button className="button button-solid" type="submit" disabled={pending}>{pending ? copy.saving : copy.save}</button>
+        <button className="button button-quiet" type="button" onClick={onDone}>{copy.cancel}</button>
+      </div>
+      <NoticeLine notice={notice} />
+    </form>
+  );
+}
+
+/** Ends a spread early and offers the unused part as a partial refund. */
+function CloseSpreadForm({ locale, movement, today, onDone }: { locale: Locale; movement: MovementDto; today: string; onDone: () => void }) {
+  const copy = cashFlowCopy[locale];
+  const ids = useId();
+  const { pending, notice, run, setNotice } = useAction(locale);
+  const months = movement.spread!.months;
+  const start = monthOf(movement.bookingDate);
+  const lastDay = addDays(monthStart(addMonths(start, months)), -1);
+  const suggest = (date: string) => editableEuros(spreadRemaining(movement.amountCents, start, months, monthOf(date)), locale);
+  const [date, setDate] = useState(today < movement.bookingDate ? movement.bookingDate : today > lastDay ? lastDay : today);
+  const [refund, setRefund] = useState(() => suggest(date));
+  const canRefund = movement.categoryId !== null;
+
+  function changeDate(next: string) {
+    setDate(next);
+    if (next) setRefund(suggest(next));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const cents = canRefund ? parseLimit(refund) : 0;
+    if (cents === null || cents > -movement.amountCents) {
+      return setNotice({ kind: "error", text: `${copy.errors.validation} (${copy.fields.refundCents})` });
+    }
+    const result = await run(() => call("POST", `/movements/${movement.id}/spread`, {
+      closedOn: date, refundCents: cents,
+      ...(cents > 0 ? { description: copy.refundDescription(movement.description).slice(0, 200) } : {}),
+    }), copy.spreadClosed);
+    if (result) onDone();
+  }
+
+  return (
+    <form className="movement-form edit-form" onSubmit={submit}>
+      <div className="form-grid">
+        <div className="form-field">
+          <label htmlFor={`${ids}date`}>{copy.closeDate}</label>
+          <DateField locale={locale} id={`${ids}date`} type="date" min={movement.bookingDate} max={lastDay} value={date} onValueChange={changeDate} required />
+        </div>
+        {canRefund && (
+          <div className="form-field">
+            <label htmlFor={`${ids}refund`}>{copy.refundAmount}</label>
+            <input id={`${ids}refund`} className="field amount-field" {...amountInputProps(locale, parseLimit, setRefund)} autoComplete="off"
+              value={refund} onChange={(event) => setRefund(event.target.value)} aria-describedby={`${ids}refund-hint`} />
+            <span id={`${ids}refund-hint`} className="hint">{copy.spreadRefundHint}</span>
+          </div>
+        )}
+      </div>
+      {!canRefund && <p className="hint">{copy.refundNeedsCategory}</p>}
+      <div className="form-actions">
+        <button className="button button-solid" type="submit" disabled={pending}>{pending ? copy.saving : copy.closeSpreadSubmit}</button>
+        <button className="button button-quiet" type="button" onClick={onDone}>{copy.cancel}</button>
+      </div>
+      <NoticeLine notice={notice} />
+    </form>
+  );
+}
+
 /** One compact row shared by previews and history. */
 export function Row({ locale, movement, accounts, categories, today }: {
   locale: Locale; movement: MovementDto; accounts: AccountDto[]; categories: CategoryDto[]; today: string;
@@ -453,18 +547,26 @@ export function Row({ locale, movement, accounts, categories, today }: {
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
   const { pending, notice, run } = useAction(locale);
-  const [mode, setMode] = useState<"view" | "edit">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "spread" | "close">("view");
   const actionTrigger = useRef<HTMLElement>(null);
   const account = accounts.find((item) => item.id === movement.accountId);
   const category = categories.find((item) => item.id === movement.categoryId);
   const paired = movement.transferId !== null;
   const linked = movement.linked;
   const refund = !paired && movement.amountCents > 0 && category?.kind === "EXPENSE";
+  const spread = movement.spread;
+  const spreadable = !movement.voided && !paired && movement.amountCents < 0 && category?.kind !== "INCOME";
+  const putSpread = (months: number | null) =>
+    run(() => call("PUT", `/movements/${movement.id}/spread`, { months }), months === null ? copy.spreadRemoved : copy.spreadSaved);
   const tone = paired ? "blue" : movement.amountCents > 0 ? "green" : "red";
   // The category sets the icon; the colour still says whether money came in or went out.
   const icon = paired ? "cashFlow" : category ? categoryIcon(category.name, category.kind) : movement.amountCents > 0 ? "arrowDown" : "arrowUp";
   const subtitle = [paired ? null : category?.name ?? copy.noCategory, account?.name, formatDay(movement.bookingDate, locale, today, days(locale))]
     .filter(Boolean).join(" · ");
+  function backToView() {
+    setMode("view");
+    requestAnimationFrame(() => actionTrigger.current?.focus());
+  }
 
   return (
     <li className={`movement${movement.voided ? " is-voided" : ""}`}>
@@ -478,6 +580,7 @@ export function Row({ locale, movement, accounts, categories, today }: {
             {paired && <span className="badge badge-blue">{copy.transferBadge}</span>}
             {refund && <span className="badge badge-green">{copy.refundBadge}</span>}
             {linked && <span className="badge badge-amber">{copy.recurringBadge}</span>}
+            {spread && <span className="badge badge-blue">{spread.closedOn ? copy.spreadClosedBadge : copy.spreadBadge(spread.months)}</span>}
           </div>
         </div>
         <span className={`row-amount amount${movement.amountCents > 0 ? " positive" : ""}`}>
@@ -486,6 +589,18 @@ export function Row({ locale, movement, accounts, categories, today }: {
         {mode === "view" && (
           <MoreActions label={extra.moreActionsFor(movement.description)} title={extra.moreActions} triggerRef={actionTrigger}>
               {!movement.voided && <button className="button button-quiet" type="button" onClick={() => setMode("edit")}>{copy.edit}</button>}
+              {spreadable && !spread?.closedOn && (
+                <button className="button button-quiet" type="button" onClick={() => setMode("spread")}>{spread ? copy.spreadEdit : copy.spreadAction}</button>
+              )}
+              {spreadable && spread && !spread.closedOn && (
+                <button className="button button-quiet" type="button" onClick={() => setMode("close")}>{copy.spreadClose}</button>
+              )}
+              {spreadable && spread?.closedOn && (
+                <button className="button button-quiet" type="button" disabled={pending} onClick={() => putSpread(spread.months)}>{copy.spreadReopen}</button>
+              )}
+              {spread && (
+                <button className="button button-quiet" type="button" disabled={pending} onClick={() => putSpread(null)}>{copy.spreadRemove}</button>
+              )}
               {paired && (
                 <button
                   className="button button-quiet" type="button" disabled={pending}
@@ -516,10 +631,9 @@ export function Row({ locale, movement, accounts, categories, today }: {
           </MoreActions>
         )}
       </div>
-      {mode === "edit" && <EditForm locale={locale} movement={movement} accounts={accounts} categories={categories} onDone={() => {
-        setMode("view");
-        requestAnimationFrame(() => actionTrigger.current?.focus());
-      }} />}
+      {mode === "edit" && <EditForm locale={locale} movement={movement} accounts={accounts} categories={categories} onDone={backToView} />}
+      {mode === "spread" && <SpreadForm locale={locale} movement={movement} onDone={backToView} />}
+      {mode === "close" && <CloseSpreadForm locale={locale} movement={movement} today={today} onDone={backToView} />}
       <NoticeLine notice={notice} />
     </li>
   );
@@ -594,6 +708,7 @@ export function MovementsView(props: Props) {
         </dl>
         <p className="hint">{copy.summaryNote}</p>
         {props.excludeCash && <p className="hint">{copy.cashExcluded}</p>}
+        {props.accrualBasis && <p className="hint">{copy.accrualActive}</p>}
         {summary.expenseCents < 0 && <p className="hint">{copy.refundsExceed}</p>}
 
         <div className="preview-controls">

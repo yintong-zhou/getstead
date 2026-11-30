@@ -6,7 +6,9 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "../../db/generated/client.ts";
 import { db } from "../auth/database.ts";
 import { ApiError, conflict, notFound } from "./errors.ts";
-import { addMonths, fromDate, monthStart, parseMonth, toDate, type IsoDate } from "./dates.ts";
+import { SPREAD_MAX_MONTHS, SPREAD_MIN_MONTHS } from "./calc.ts";
+import { addMonths, fromDate, monthOf, monthStart, parseMonth, toDate, type IsoDate } from "./dates.ts";
+import { MAX_CENTS } from "./money.ts";
 import { rememberRule, suggestCategory } from "./rules.ts";
 import { decryptText, encryptText, movementContext } from "./text-crypto.ts";
 import { Reader, queryUuid } from "./validate.ts";
@@ -23,6 +25,8 @@ export const movementSelect = {
   voidedAt: true,
   transferId: true,
   transferLeg: true,
+  spreadMonths: true,
+  spreadClosedOn: true,
   occurrence: { select: { templateId: true, dueDate: true } },
   utilityBill: { select: { id: true } },
 } satisfies Prisma.MovementSelect;
@@ -41,6 +45,8 @@ export type MovementDto = {
   transferLeg: "OUT" | "IN" | null;
   /** The recurring occurrence this movement settles, if any. Edits that would break the link are refused. */
   linked: { templateId: string; dueDate: IsoDate } | null;
+  /** A prepaid expense spread over `months` from its booking month (accrual basis only). */
+  spread: { months: number; closedOn: IsoDate | null } | null;
 };
 
 export function toMovementDto(userId: string, row: Row): MovementDto {
@@ -55,6 +61,10 @@ export function toMovementDto(userId: string, row: Row): MovementDto {
     transferId: row.transferId,
     transferLeg: row.transferLeg,
     linked: row.occurrence ? { templateId: row.occurrence.templateId, dueDate: fromDate(row.occurrence.dueDate) } : null,
+    spread: row.spreadMonths === null ? null : {
+      months: row.spreadMonths,
+      closedOn: row.spreadClosedOn ? fromDate(row.spreadClosedOn) : null,
+    },
   };
 }
 
@@ -244,10 +254,17 @@ export async function updateMovement(userId: string, id: string, input: Record<s
     if (current.occurrence && (changesAccount || (amountCents !== undefined && amountCents > 0))) throw conflict("linked");
     // A bill payment keeps the bill's exact amount; its account may change, a bill is not tied to one.
     if (current.utilityBill && changesAmount) throw conflict("bill_linked");
+    // A spread stays an expense, and an early close cannot fall before the payment.
+    if (current.spreadMonths !== null && amountCents !== undefined && amountCents > 0) throw conflict("spread");
+    if (current.spreadClosedOn && bookingDate && toDate(bookingDate) > current.spreadClosedOn) throw conflict("spread");
 
     if (changesAccount) await activeAccount(tx, userId, accountId);
     if (categoryId && categoryId !== current.categoryId) await activeCategory(tx, userId, categoryId);
     const finalCategory = categoryId === undefined ? current.categoryId : categoryId;
+    if (current.spreadMonths !== null && finalCategory && finalCategory !== current.categoryId) {
+      const picked = await tx.category.findFirst({ where: { userId, id: finalCategory }, select: { kind: true } });
+      if (picked?.kind === "INCOME") throw conflict("spread");
+    }
     // A movement that settles an occurrence is an expense: an INCOME category would turn it into negative income.
     if (finalCategory && finalCategory !== current.categoryId && (current.occurrence || current.utilityBill)) {
       const picked = await tx.category.findFirst({ where: { userId, id: finalCategory }, select: { kind: true } });
@@ -269,6 +286,80 @@ export async function updateMovement(userId: string, id: string, input: Record<s
       },
       select,
     });
+    return toMovementDto(userId, row);
+  });
+}
+
+// ---- Spread (accrual) expenses ----------------------------------------------------------------
+
+/** Locks a movement that can carry a spread: a live expense outside any transfer. */
+async function spreadable(tx: Client, userId: string, id: string) {
+  await lockMovements(tx, userId, [id]);
+  const current = await tx.movement.findUniqueOrThrow({ where: { userId_id: { userId, id } }, select: { ...select, category: { select: { kind: true } } } });
+  if (current.voidedAt) throw conflict("voided");
+  if (current.transferId || current.amountCents >= 0 || current.category?.kind === "INCOME") throw conflict("spread");
+  return current;
+}
+
+/**
+ * `months` (2 to 60) spreads the expense from its booking month and reopens an early close; null
+ * removes the spread. The booked movement itself never changes, so balances stay on a cash basis.
+ */
+export async function setSpread(userId: string, id: string, input: Record<string, unknown>) {
+  const reader = new Reader(input);
+  const months = reader.nullableInteger("months", SPREAD_MIN_MONTHS, SPREAD_MAX_MONTHS);
+  reader.done();
+  if (months === undefined) throw new ApiError(422, "validation", "months");
+
+  return db().$transaction(async (tx) => {
+    if (months !== null) await spreadable(tx, userId, id);
+    else await lockMovements(tx, userId, [id]);
+    const row = await tx.movement.update({
+      where: { userId_id: { userId, id } },
+      data: { spreadMonths: months, spreadClosedOn: null },
+      select,
+    });
+    return toMovementDto(userId, row);
+  });
+}
+
+/**
+ * Ends a spread early on `closedOn`: later shares collapse into that month. A positive `refundCents`
+ * (at most the amount paid) books an ordinary refund in the same account and category on that date,
+ * which offsets the collapsed shares.
+ */
+export async function closeSpread(userId: string, id: string, input: Record<string, unknown>) {
+  const reader = new Reader(input);
+  const closedOn = reader.date("closedOn");
+  const refundCents = reader.integer("refundCents", 0, MAX_CENTS);
+  const description = refundCents > 0 ? reader.text("description", 200) : reader.optionalText("description", 200);
+  reader.done();
+
+  return db().$transaction(async (tx) => {
+    const current = await spreadable(tx, userId, id);
+    if (current.spreadMonths === null || current.spreadClosedOn) throw conflict("spread");
+    const start = monthOf(fromDate(current.bookingDate));
+    if (closedOn < fromDate(current.bookingDate) || monthOf(closedOn) >= addMonths(start, current.spreadMonths)) {
+      throw new ApiError(422, "validation", "closedOn");
+    }
+    if (refundCents > -current.amountCents) throw new ApiError(422, "validation", "refundCents");
+
+    if (refundCents > 0) {
+      // A refund without an expense category would count as income instead of reducing the cost.
+      if (!current.categoryId) throw new ApiError(422, "validation", "categoryId");
+      await activeAccount(tx, userId, current.accountId);
+      await activeCategory(tx, userId, current.categoryId);
+      const refundId = randomUUID();
+      await tx.movement.create({
+        data: {
+          id: refundId, userId, accountId: current.accountId, categoryId: current.categoryId,
+          bookingDate: toDate(closedOn),
+          description: encryptText(userId, movementContext(refundId), description!),
+          amountCents: refundCents,
+        },
+      });
+    }
+    const row = await tx.movement.update({ where: { userId_id: { userId, id } }, data: { spreadClosedOn: toDate(closedOn) }, select });
     return toMovementDto(userId, row);
   });
 }
@@ -339,6 +430,7 @@ export async function pairMovements(userId: string, input: Record<string, unknow
     if (a.transferId || b.transferId) throw conflict("already_paired");
     if (a.occurrence || b.occurrence) throw conflict("linked");
     if (a.utilityBill || b.utilityBill) throw conflict("bill_linked");
+    if (a.spreadMonths !== null || b.spreadMonths !== null) throw conflict("spread");
     if (a.accountId === b.accountId) throw conflict("same_account");
     if (a.amountCents !== -b.amountCents) throw conflict("amount_mismatch");
 

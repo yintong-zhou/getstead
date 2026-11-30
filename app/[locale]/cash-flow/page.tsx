@@ -51,7 +51,7 @@ export default async function CashFlowPage({ params, searchParams }: Props) {
       monthSummary(user.userId, month),
       getCashReporting(user.userId),
     ]);
-    data = { accounts, categories, incoming, outgoing, transfers, summary, excludeCash: cashSettings.excludeCash };
+    data = { accounts, categories, incoming, outgoing, transfers, summary, excludeCash: cashSettings.excludeCash, accrualBasis: cashSettings.accrualBasis };
   } catch {
     return <UnavailableNotice locale={locale} path="/cash-flow" />;
   }

@@ -53,6 +53,7 @@ function fullBackup() {
       movements: [...backup.data.movements, {
         id: id.power, accountId: id.checking, categoryId: null, bookingDate: "2026-11-18", description: "Synthetic power",
         amountCents: -8_420, voidedAt: null, transferId: null, transferLeg: null, createdAt: backup.exportedAt,
+        spreadMonths: 2, spreadClosedOn: "2026-12-01",
       }],
       utilityBills: [
         { id: id.electricity, propertyId: id.flat, type: "ELECTRICITY", provider: "Synthetic Power", periodStart: "2026-09-01", periodEnd: "2026-10-31",
@@ -160,7 +161,8 @@ test("a backup restores every table into a new account and exports back identica
   assert.equal(restored.bills[0].status, "PAID");
   assert.equal((await db().movement.findUniqueOrThrow({ where: { id: restored.bills[0].payment!.movementId } })).userId, target);
   assert.equal((await getOverview(target, now)).properties[0].address, "Via Sintetica 1, 20100 Milano");
-  assert.equal(first.version, 3);
+  assert.equal(first.version, 5);
+  assert.deepEqual(first.data.movements.find((row) => row.spreadMonths !== null)?.spreadClosedOn, "2026-12-01", "a spread round-trips");
 });
 
 test("a version 1 backup (no address, no bills) still restores", async () => {

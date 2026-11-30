@@ -10,9 +10,9 @@ import { MAX_CENTS } from "../cash-flow/money.ts";
 import { addressContext, chargeContext, movementContext, templateContext } from "../cash-flow/text-crypto.ts";
 
 export const BACKUP_FORMAT = "getstead-backup";
-/** Version 4 adds the account institution; versions 1 to 3 remain readable. */
-export const BACKUP_VERSION = 4;
-export const BACKUP_VERSIONS: readonly number[] = [1, 2, 3, 4];
+/** Version 5 adds expense spreads; version 4 the account institution. Versions 1 to 4 remain readable. */
+export const BACKUP_VERSION = 5;
+export const BACKUP_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 
 type Nullable = { nullable?: boolean };
 export type Field =
@@ -85,6 +85,7 @@ const fields: Record<TableKey, [model: string, Record<string, Field>]> = {
     id, accountId: ref("accounts"), categoryId: ref("categories", true), bookingDate: date,
     description: { kind: "secret", max: 200, context: movementContext }, amountCents: int(-MAX_CENTS, MAX_CENTS, { nonZero: true }),
     voidedAt: nullableTimestamp, transferId: ref("transfers", true), transferLeg: oneOf(TransferLeg, true), createdAt: timestamp,
+    spreadMonths: int(2, 60, { nullable: true }), spreadClosedOn: nullableDate,
   }],
   investmentTransactions: ["investmentTransaction", {
     id, accountId: ref("accounts"), instrumentId: ref("instruments"), type: oneOf(InvestmentTransactionType), tradeDate: date,
