@@ -6,6 +6,7 @@
 .worth-totals dd { margin-top: 4px; font-size: 20px; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
 .worth-account .row-text { min-width: 0; flex-basis: 180px; overflow-wrap: anywhere; }
 .worth-account .amount { white-space: normal; overflow-wrap: anywhere; }
+#worth-accounts-title ~ .rows .worth-account { padding-inline-end: 56px; }
 .worth-flag { color: var(--negative); font-size: 12px; margin-top: 4px; }
 
 @media (max-width: 375px) {
