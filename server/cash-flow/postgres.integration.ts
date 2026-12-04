@@ -169,7 +169,8 @@ test("profile email changes normalize, allow same-email success, and map duplica
   const beforeB = await getProfile(b);
   const email = `profile-${randomUUID()}@example.test`;
   await rejectsApi(changeEmail(a, { currentPassword: profilePassword, email: "invalid" }), 422, "validation");
-  assert.deepEqual(await changeEmail(a, { currentPassword: profilePassword, email: ` ${email.toUpperCase()} ` }), { email });
+  const previous = (await getProfile(a)).email;
+  assert.deepEqual(await changeEmail(a, { currentPassword: profilePassword, email: ` ${email.toUpperCase()} ` }), { email, previousEmail: previous });
   assert.deepEqual(await changeEmail(a, { currentPassword: profilePassword, email }), { email });
   await rejectsApi(changeEmail(a, { currentPassword: profilePassword, email: beforeB.email }), 409, "conflict");
   assert.equal((await getProfile(a)).email, email);

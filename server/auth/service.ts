@@ -55,7 +55,7 @@ export async function signIn(email: string, password: string) {
     if (!current || current.passwordHash !== user.passwordHash) return { status: "invalid" } as const;
     // Checked only after the password, so a disabled account is not revealed to someone without it.
     if (current.disabledAt) return { status: "disabled", userId: user.id } as const;
-    if (!current.totpSecret) return { status: "ok", token: await createSession(tx, user.id) } as const;
+    if (!current.totpSecret) return { status: "ok", token: await createSession(tx, user.id), userId: user.id } as const;
 
     const token = newToken();
     await tx.loginChallenge.deleteMany({ where: { userId: user.id, expiresAt: { lte: new Date() } } });
@@ -114,7 +114,7 @@ export async function verifyMfa(token: string | undefined, code: string, epoch =
 
     await tx.user.update({ where: { id: userId }, data: { lastTotpStep: result.timeStep } });
     await tx.loginChallenge.deleteMany({ where: { tokenDigest: digest, userId } });
-    return { status: "ok", token: await createSession(tx, userId) } as const;
+    return { status: "ok", token: await createSession(tx, userId), userId } as const;
   });
 }
 

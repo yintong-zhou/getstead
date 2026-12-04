@@ -3,8 +3,11 @@ import { authResponse, challengeCookie, readAuthBody, sameOrigin, sessionCookie,
 import { validTotpCode } from "@/server/auth/inputs";
 import { SESSION_COOKIE_MAX_AGE_S, verifyMfa } from "@/server/auth/service";
 import { recordEvent } from "@/server/admin/logs";
+import { securityAlert } from "@/server/notify/alerts";
 
 export const runtime = "nodejs";
+// The sign-in email runs after the response (up to two 30 s attempts) and counts against the function time.
+export const maxDuration = 60;
 
 export function POST(request: NextRequest) {
   return sameOrigin(request, async (secure) => {
@@ -23,6 +26,7 @@ export function POST(request: NextRequest) {
     const response = authResponse(204);
     writeAuthCookie(response, challengeCookie, "", 0, secure);
     writeAuthCookie(response, sessionCookie, result.token, SESSION_COOKIE_MAX_AGE_S, secure);
+    securityAlert(result.userId, "login", request);
     return response;
   });
 }
