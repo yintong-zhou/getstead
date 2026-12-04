@@ -13,7 +13,11 @@
   --allocation-etf: var(--chart-2); --allocation-fund: var(--chart-4); --allocation-it-gov-bond: var(--warning);
   --allocation-bond: var(--brand-ink); --allocation-crypto: var(--chart-5); --allocation-other: var(--muted);
 }
-.investment-allocation i { display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%; }
+.investment-allocation .allocations li > span:first-child, .allocation-position { min-width: 0; overflow-wrap: anywhere; }
+.allocation-position { display: inline-flex; align-items: center; gap: 8px; padding: 2px 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
+.investment-allocation .allocation-active { color: var(--ink); }
+.allocation-position:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: 2px; }
+.investment-allocation i { flex: none; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%; }
 
 .investment-holdings { width: 100%; margin-top: 12px; }
 .investment-holdings thead {
@@ -126,6 +130,6 @@
 
 @media (min-width: 768px) {
   .investment-allocation { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 32px; align-items: center; }
-  .investment-allocation > h2, .investment-allocation > .empty-inline { grid-column: 1 / -1; }
+  .investment-allocation > .investment-allocation-head, .investment-allocation > .empty-inline { grid-column: 1 / -1; }
   .investment-allocation .allocation-donut { margin-block: 12px; }
 }

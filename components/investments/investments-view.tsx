@@ -37,28 +37,47 @@ function Gain({ cents, locale }: { cents: number; locale: Locale }) {
   return <span className={`amount ${tone}`}>{euros(cents, locale, { showPlus: true })}</span>;
 }
 
-function Allocation({ locale, allocation }: { locale: Locale; allocation: PortfolioData["allocation"] }) {
+function Allocation({ locale, allocation, holdings }: { locale: Locale; allocation: PortfolioData["allocation"]; holdings: PortfolioData["holdings"] }) {
   const copy = investmentsCopy[locale];
-  const percentages = new Intl.NumberFormat(localeTags[locale], { style: "percent", maximumFractionDigits: 1 });
-  const slices = allocation.filter(({ valueCents }) => valueCents > 0)
-    .map(({ kind, valueCents }) => ({ label: copy.kinds[kind], value: valueCents, color: `var(--allocation-${kind.toLowerCase().replaceAll("_", "-")})` }));
-  const total = slices.reduce((sum, { value }) => sum + value, 0);
+  const [advanced, setAdvanced] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const percentages = new Intl.NumberFormat(localeTags[locale], { style: "percent", maximumFractionDigits: advanced ? 2 : 1 });
+  const palette = ["#2f6de1", "#0b9e8d", "#e57716", "#b245a5", "#b54849", "#769a25", "#8455cf", "#0086a8", "#c25d78", "#a17522", "#5368a8", "#52865d"];
+  const entries = advanced
+    ? holdings.map((holding, index) => ({ id: holding.instrumentId, label: holding.name, value: holding.valueCents, color: index < palette.length ? palette[index] : `hsl(${(225 + index * 137.508) % 360} 75% ${index % 2 ? 40 : 65}%)` }))
+    : allocation.map(({ kind, valueCents }) => ({ id: kind, label: copy.kinds[kind], value: valueCents, color: `var(--allocation-${kind.toLowerCase().replaceAll("_", "-")}, var(--chart-1))` }));
+  const slices = entries.filter(({ value }) => value > 0);
+  const sliceIndexes = new Map(slices.map((slice, index) => [slice.id, index]));
+  const total = entries.reduce((sum, { value }) => sum + value, 0);
   return <section className="card investment-allocation" aria-labelledby="investment-allocation-title">
-    <h2 id="investment-allocation-title">{copy.allocation}</h2>
+    <div className="card-head investment-allocation-head">
+      <h2 id="investment-allocation-title">{copy.allocation}</h2>
+      {allocation.length > 0 && <button className="button button-quiet" type="button" aria-pressed={advanced}
+        aria-label={copy.advancedAllocation} title={copy.advancedAllocation} onClick={() => { setAdvanced(!advanced); setHoveredIndex(null); }}>
+        <Icon name="budget" size={18} />
+      </button>}
+    </div>
     {allocation.length === 0 ? <p className="empty-inline">{copy.noAllocation}</p> : <>
       <div className="allocation-donut" role="img" aria-label={`${copy.allocation}: ${slices.map(({ label, value }) => `${label} ${percentages.format(value / total)}`).join(", ")}`}>
-        <PieChart data={slices} size={176} innerRadius={60} padAngle={0.03} cornerRadius={4} hoverOffset={6}>
-          {slices.map((slice, index) => <PieSlice key={slice.label} index={index} />)}
+        <PieChart key={advanced ? "advanced" : "summary"} data={slices} size={176} innerRadius={60} padAngle={advanced ? 0 : 0.03} cornerRadius={advanced ? 0 : 4} hoverOffset={6}
+          hoveredIndex={hoveredIndex} onHoverChange={setHoveredIndex} enterStaggerScale={advanced ? 0 : 1}>
+          {slices.map((slice, index) => <PieSlice key={slice.id} index={index} />)}
           <PieCenter defaultLabel={copy.allocation}>
             {({ value, label }) => <span className="allocation-center"><strong className="amount">{euros(value, locale, { wholeEuros: true })}</strong><small>{label}</small></span>}
           </PieCenter>
         </PieChart>
       </div>
       <ul className="allocations">
-        {allocation.map(({ kind, valueCents, share }) => <li key={kind}>
-          <span><i data-kind={kind} aria-hidden="true" />{copy.kinds[kind]} · {percentages.format(Number(share))}</span>
-          <span className="amount">{euros(valueCents, locale)}</span>
-        </li>)}
+        {entries.map(({ id, label, value, color }) => {
+          const sliceIndex = sliceIndexes.get(id) ?? -1;
+          const description = <><i style={{ background: color }} aria-hidden="true" />{label} {"\u00b7"} {percentages.format(total > 0 ? value / total : 0)}</>;
+          return <li key={id} className={hoveredIndex !== null && hoveredIndex === sliceIndex ? "allocation-active" : undefined}>
+            {advanced && sliceIndex >= 0 ? <button className="allocation-position" type="button"
+              onMouseEnter={() => setHoveredIndex(sliceIndex)} onMouseLeave={() => setHoveredIndex(null)}
+              onFocus={() => setHoveredIndex(sliceIndex)} onBlur={() => setHoveredIndex(null)}>{description}</button> : <span>{description}</span>}
+            <span className="amount">{euros(value, locale)}</span>
+          </li>;
+        })}
       </ul>
     </>}
   </section>;
@@ -213,7 +232,7 @@ export function InvestmentsView({ locale, data, accounts, instruments, transacti
             : unavailable ? { kind: "warn", text: copy.syncUnavailable } : { kind: "ok", text: copy.syncCurrent }); }}>
         <Icon name="sync" size={18} />
       </button> : undefined} />}
-    <Allocation locale={locale} allocation={data.allocation} />
+    <Allocation locale={locale} allocation={data.allocation} holdings={data.holdings} />
     <Holdings locale={locale} data={data} instruments={instruments} />
     {pensions.length > 0 && <Pensions locale={locale} pensions={pensions} />}
     <Performance locale={locale} data={data} />
