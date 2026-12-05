@@ -30,6 +30,7 @@ model User {
   actions      EventLog[]       @relation("EventActor")
   challenges   LoginChallenge[]
   sessions     Session[]
+  automationTokens AutomationToken[]
   accounts     Account[]
   categories   Category[]
   transfers    Transfer[]
@@ -106,6 +107,21 @@ model Session {
 
   @@index([userId])
   @@map("stead_sessions")
+}
+
+/// Personal tokens for scripts and automations (e.g. iPhone Shortcuts). Only the SHA-256 digest is stored;
+/// a token can only list account and category names and add movements (app/api/automation).
+model AutomationToken {
+  id          String    @id @default(uuid()) @map("token_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  tokenDigest Bytes     @unique @map("token_digest")
+  label       String    @db.VarChar(40)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(3)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@map("stead_automation_tokens")
 }
 
 // Public waitlist. Not user data: no userId. The runtime role may INSERT only; the owner reads it

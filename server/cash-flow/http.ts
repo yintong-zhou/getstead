@@ -31,11 +31,11 @@ type Options = {
   shared?: boolean;
 };
 
-function json(data: unknown, status: number) {
+export function json(data: unknown, status: number) {
   return NextResponse.json(data, { status, headers: noStore });
 }
 
-async function failure(error: unknown, request: NextRequest, userId: string | undefined) {
+export async function failure(error: unknown, request: NextRequest, userId: string | undefined) {
   if (error instanceof ApiError) return json({ error: error.code, field: error.field }, error.status);
 
   // Prisma codes are mapped without ever echoing a message, which can contain row values.

@@ -80,6 +80,16 @@
 .profile-card .button { justify-self: start; min-height: 44px; }
 .profile-card .profile-hint { color: var(--muted); font-size: 12px; line-height: 18px; }
 .profile-card > .profile-hint + .button { margin-top: 16px; }
+.automation-tokens { display: grid; gap: 8px; margin: 12px 0 16px; padding: 0; list-style: none; font-size: 13px; }
+.automation-tokens li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.automation-created { margin-top: 12px; }
+.automation-token {
+  display: block; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all;
+}
+.automation-howto { margin-top: 16px; }
+.automation-howto p + p { margin-top: 6px; }
+.automation-howto code { overflow-wrap: anywhere; }
 .backup-file-field { margin-top: 16px; }
 .backup-file-field .field { padding: 6px 8px; }
 .backup-file-field .field::file-selector-button {

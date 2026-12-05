@@ -11,13 +11,22 @@ const files = (dir: string, name: string) =>
     .map((path) => ({ path, source: readFileSync(`${dir}/${path}`, "utf8") }));
 
 test("API routes are finance-only unless they are admin or profile routes", () => {
-  const routes = files("app/api", "route.ts").filter(({ path }) => !/^(auth|waitlist)\//.test(path));
+  const routes = files("app/api", "route.ts").filter(({ path }) => !/^(auth|waitlist|automation)\//.test(path));
   assert.ok(routes.length > 30);
   for (const { path, source } of routes) {
     assert.match(source, /\bapi(<.*>)?\(/, `${path} must go through api()`);
     if (path.startsWith("admin/")) assert.match(source, /admin: true/, path);
     else if (path.startsWith("profile/")) assert.match(source, /shared: true/, path);
     else assert.doesNotMatch(source, /admin: true|shared: true/, `${path} must stay closed to admin accounts`);
+  }
+});
+
+test("automation routes take a bearer token only, and only the catalog and movement entry exist", () => {
+  const routes = files("app/api", "route.ts").filter(({ path }) => path.startsWith("automation/"));
+  assert.deepEqual(routes.map(({ path }) => path).sort(), ["automation/catalog/route.ts", "automation/movements/route.ts"]);
+  for (const { path, source } of routes) {
+    assert.match(source, /\bautomation\(/, `${path} must go through automation()`);
+    assert.doesNotMatch(source, /\bapi(<.*>)?\(|cookies/, path);
   }
 });
 

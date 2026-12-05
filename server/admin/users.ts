@@ -114,6 +114,7 @@ export async function resetUserPassword(actorId: string, userId: string) {
     if (!user) throw notFound();
     await tx.loginChallenge.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
+    await tx.automationToken.deleteMany({ where: { userId } });
     // The runtime role cannot delete limiter rows; an expired window has the same effect.
     await tx.authLimit.updateMany({
       where: { subjectDigest: digestRateLimitSubject(encryptionKey(), userId) },
