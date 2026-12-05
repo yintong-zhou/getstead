@@ -11,3 +11,11 @@ test("keeps the list within the visible viewport when the keyboard is open", () 
   assert.equal(outside.top, 112);
   assert.equal(outside.maxHeight, 276);
 });
+
+test("uses the visible area when the trigger spans a keyboard-reduced viewport", () => {
+  // Before the browser finishes scrolling, neither side of the trigger has room.
+  const viewport = { top: 300, bottom: 380, width: 375 };
+  const position = selectPosition({ top: 300, bottom: 380, left: 20, width: 300 }, viewport);
+  assert.equal(position.top, 312);
+  assert.equal(position.maxHeight, 56);
+});
