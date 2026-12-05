@@ -30,6 +30,7 @@ export function Select(props: Props) {
   const search = useRef({ text: "", time: 0 });
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
+  const touch = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
   const groups = props.groups ?? [{ label: "", options: props.options }];
@@ -189,7 +190,16 @@ export function Select(props: Props) {
             disabled={props.disabled} aria-label={props["aria-label"]} aria-expanded={expanded} aria-haspopup="listbox" aria-autocomplete="list" aria-controls={expanded ? popupId : undefined}
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
-            onFocus={(event) => event.target.select()} onPointerDown={(event) => { if (event.pointerType === "touch" && !expanded) show(); }} onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
+            onFocus={(event) => event.target.select()}
+            onPointerDown={(event) => { if (event.pointerType === "touch") touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }; }}
+            onPointerMove={(event) => { const start = touch.current; if (start && start.id === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) start.moved = true; }}
+            onPointerCancel={() => { touch.current = null; }}
+            onPointerUp={(event) => {
+              const start = touch.current;
+              touch.current = null;
+              if (start && start.id === event.pointerId && !start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 10 && !expanded) show();
+            }}
+            onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
           />
           <Icon name="chevron" size={18} />
