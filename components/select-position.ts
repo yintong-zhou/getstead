@@ -19,3 +19,8 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
     maxHeight: Math.min(280, fallback ? bottom - top : available),
   };
 }
+
+/** Ignore hidden or non-fixed navigation when constraining the popup. */
+export function navigationBottom(bottom: number, bars: { fixed: boolean; visible: boolean; top: number }[]): number {
+  return bars.reduce((limit, bar) => bar.fixed && bar.visible ? Math.min(limit, bar.top - 8) : limit, bottom);
+}

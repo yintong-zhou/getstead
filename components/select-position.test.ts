@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { selectPosition } from "./select-position.ts";
+import { navigationBottom, selectPosition } from "./select-position.ts";
 
 test("keeps the list within the visible viewport when the keyboard is open", () => {
   const viewport = { top: 100, bottom: 400, width: 375 };
@@ -18,4 +18,14 @@ test("uses the visible area when the trigger spans a keyboard-reduced viewport",
   const position = selectPosition({ top: 300, bottom: 380, left: 20, width: 300 }, viewport);
   assert.equal(position.top, 312);
   assert.equal(position.maxHeight, 56);
+});
+
+test("ignores hidden desktop navigation and respects the visible mobile bar", () => {
+  const bottom = navigationBottom(788, [
+    { fixed: true, visible: false, top: 0 },
+    { fixed: true, visible: true, top: 720 },
+  ]);
+  assert.equal(bottom, 712);
+  const position = selectPosition({ top: 300, bottom: 340, left: 20, width: 300 }, { top: 0, bottom: bottom + 12, width: 375 });
+  assert.equal(position.maxHeight, 280);
 });

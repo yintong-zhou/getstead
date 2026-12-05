@@ -4,7 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSS
 import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 import { filterGroups } from "./select-filter";
-import { selectPosition } from "./select-position";
+import { navigationBottom, selectPosition } from "./select-position";
 
 /** `pinned` options stay visible while the user types a search (e.g. "New category"). */
 type Option = { value: string; label: string; disabled?: boolean; pinned?: boolean };
@@ -59,9 +59,12 @@ export function Select(props: Props) {
     const viewport = window.visualViewport;
     const top = (viewport?.offsetTop ?? 0) + 12;
     let bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
-    const navigation = trigger.current?.closest("dialog[open]") ? null : document.querySelector<HTMLElement>(".navigation");
-    if (navigation && getComputedStyle(navigation).position === "fixed") {
-      bottom = Math.min(bottom, navigation.getBoundingClientRect().top - 8);
+    if (!trigger.current?.closest("dialog[open]")) {
+      const bars = Array.from(document.querySelectorAll<HTMLElement>(".navigation"), (bar) => {
+        const style = getComputedStyle(bar);
+        return { fixed: style.position === "fixed", visible: bar.getClientRects().length > 0 && style.visibility === "visible", top: bar.getBoundingClientRect().top };
+      });
+      bottom = navigationBottom(bottom, bars);
     }
     setPosition(selectPosition(rect, { top: top - 12, bottom: bottom + 12, width: window.innerWidth }));
   }
