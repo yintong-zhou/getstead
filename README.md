@@ -61,6 +61,8 @@ Set each role's password interactively with `\password stead_auth_owner` and `\p
 
 Copy `.env.example` to the ignored `.env.local`, fill in the runtime URL, and set `AUTH_ENCRYPTION_KEY` to 32 random bytes encoded in base64. Generate the key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"` and keep it stable. Percent-encode special characters in URL credentials.
 
+Security emails (new sign-in, password changed, email changed (sent to the old address), two-step verification on or off) go through your own [notify-flow](https://github.com/yintong-zhou/notify-flow) Worker, from the server only and after the response. Set `NOTIFY_FLOW_URL` (your Worker's https URL), `NOTIFY_FLOW_API_KEY` (the `nf_…` key for this app, never in a `NEXT_PUBLIC_*` variable) and `NOTIFY_FLOW_APP_NAME=getstead`. Without them the app runs and warns at startup that the emails are off. Upload the custom templates once with `npm run notify:templates`, then check delivery with `npm run notify:smoke -- you@example.com`. Failed sends appear in the admin log as `notify:<template>` with the error code only.
+
 In the ignored `credentials/stead-postgres.env` file, set `DATABASE_ADMIN_URL=postgresql://stead_auth_owner:YOUR_OWNER_PASSWORD@127.0.0.1:5432/stead`.
 
 ```sh

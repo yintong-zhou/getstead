@@ -2,12 +2,15 @@ import { authResponse, challengeCookie, readAuthBody, sameOrigin, sessionCookie,
 import { normalizeEmail, validPasswordInput } from "@/server/auth/inputs";
 import { SESSION_COOKIE_MAX_AGE_S, signIn } from "@/server/auth/service";
 import { recordEvent } from "@/server/admin/logs";
+import { securityAlert } from "@/server/notify/alerts";
 import { verifyTurnstile } from "@/server/turnstile";
 import { clientAddress } from "@/server/waitlist/service";
 
 const LIMIT_WINDOW_MS = 15 * 60_000;
 
 export const runtime = "nodejs";
+// The sign-in email runs after the response (up to two 30 s attempts) and counts against the function time.
+export const maxDuration = 60;
 
 export function POST(request: Request) {
   return sameOrigin(request, async (secure) => {
@@ -42,6 +45,7 @@ export function POST(request: Request) {
     } else {
       writeAuthCookie(response, sessionCookie, result.token, SESSION_COOKIE_MAX_AGE_S, secure);
       writeAuthCookie(response, challengeCookie, "", 0, secure);
+      securityAlert(result.userId, "login", request);
     }
     return response;
   });

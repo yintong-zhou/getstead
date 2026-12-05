@@ -116,7 +116,9 @@ export async function changeEmail(userId: string, input: { currentPassword?: unk
       if (!current || current.passwordHash !== passwordHash) throw invalidCredential();
       const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true } });
       if (user.email === email) return { email };
-      return tx.user.update({ where: { id: userId }, data: { email }, select: { email: true } });
+      await tx.user.update({ where: { id: userId }, data: { email }, select: { id: true } });
+      // Read under the row lock, so the security notice reaches the address that was actually replaced.
+      return { email, previousEmail: user.email };
     });
   } catch (error) {
     if ((error as { code?: unknown } | null)?.code === "P2002") throw new ApiError(409, "conflict");
