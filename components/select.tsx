@@ -189,7 +189,7 @@ export function Select(props: Props) {
             disabled={props.disabled} aria-label={props["aria-label"]} aria-expanded={expanded} aria-haspopup="listbox" aria-autocomplete="list" aria-controls={expanded ? popupId : undefined}
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
-            onFocus={(event) => event.target.select()} onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
+            onFocus={(event) => event.target.select()} onPointerDown={(event) => { if (event.pointerType === "touch" && !expanded) show(); }} onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
           />
           <Icon name="chevron" size={18} />
