@@ -29,3 +29,9 @@ test("ignores hidden desktop navigation and respects the visible mobile bar", ()
   const position = selectPosition({ top: 300, bottom: 340, left: 20, width: 300 }, { top: 0, bottom: bottom + 12, width: 375 });
   assert.equal(position.maxHeight, 280);
 });
+test("keeps a visible search field unobscured in a short viewport", () => {
+  const position = selectPosition({ top: 54, bottom: 98, left: 20, width: 300 }, { top: 0, bottom: 150, width: 375 });
+  assert.equal(position.top, 48);
+  assert.equal(position.transform, "translateY(-100%)");
+  assert.equal(position.maxHeight, 36);
+});
