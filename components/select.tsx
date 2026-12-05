@@ -4,6 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSS
 import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 import { filterGroups } from "./select-filter";
+import { selectPosition } from "./select-position";
 
 /** `pinned` options stay visible while the user types a search (e.g. "New category"). */
 type Option = { value: string; label: string; disabled?: boolean; pinned?: boolean };
@@ -60,16 +61,7 @@ export function Select(props: Props) {
     if (navigation && getComputedStyle(navigation).position === "fixed") {
       bottom = Math.min(bottom, navigation.getBoundingClientRect().top - 8);
     }
-    const below = Math.max(0, bottom - rect.bottom - 6);
-    const above = Math.max(0, rect.top - top - 6);
-    const upward = below < 280 && above > below;
-    const width = Math.min(rect.width, window.innerWidth - 24);
-    setPosition({
-      position: "fixed", width,
-      left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
-      ...(upward ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
-      maxHeight: Math.min(280, upward ? above : below),
-    });
+    setPosition(selectPosition(rect, { top: top - 12, bottom: bottom + 12, width: window.innerWidth }));
   }
 
   function show(index = Math.max(0, selected)) {
@@ -118,12 +110,14 @@ export function Select(props: Props) {
       if (!trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false);
     };
     const reposition = () => place();
+    const frame = requestAnimationFrame(reposition);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", reposition);
     window.addEventListener("scroll", reposition, true);
     window.visualViewport?.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("scroll", reposition);
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", reposition, true);
