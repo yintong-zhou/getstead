@@ -31,6 +31,7 @@ export function Select(props: Props) {
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
   const touch = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const touchClick = useRef(false);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
   const groups = props.groups ?? [{ label: "", options: props.options }];
@@ -191,7 +192,7 @@ export function Select(props: Props) {
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
             onFocus={(event) => event.target.select()}
-            onPointerDown={(event) => { if (event.pointerType === "touch") touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }; }}
+            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; if (event.pointerType === "touch") touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }; }}
             onPointerMove={(event) => { const start = touch.current; if (start && start.id === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) start.moved = true; }}
             onPointerCancel={() => { touch.current = null; }}
             onPointerUp={(event) => {
@@ -199,7 +200,7 @@ export function Select(props: Props) {
               touch.current = null;
               if (start && start.id === event.pointerId && !start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 10 && !expanded) show();
             }}
-            onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
+            onClick={(event) => { if (event.detail !== 0 && touchClick.current) { touchClick.current = false; return; } if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
           />
           <Icon name="chevron" size={18} />
