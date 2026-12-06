@@ -6,9 +6,10 @@ export function triggerInLayoutViewport(rect: { top: number; bottom: number; lef
 }
 
 /** Position the popup within the visible viewport, even while the trigger is scrolling into view. */
-export function selectPosition(rect: { top: number; bottom: number; left: number; width: number }, viewport: { top: number; bottom: number; width: number }): CSSProperties {
-  const top = viewport.top + 12;
-  const bottom = Math.max(top, viewport.bottom - 12);
+export function selectPosition(rect: { top: number; bottom: number; left: number; width: number }, viewport: { top: number; bottom: number; width: number; limitBottom?: number }): CSSProperties {
+  const limitBottom = Math.max(viewport.top, Math.min(viewport.bottom, viewport.limitBottom ?? viewport.bottom));
+  const top = Math.min(viewport.top + 12, limitBottom);
+  const bottom = Math.max(top, Math.min(viewport.bottom - 12, limitBottom));
   const below = Math.max(0, bottom - Math.max(top, rect.bottom + 6));
   const above = Math.max(0, Math.min(bottom, rect.top - 6) - top);
   const upward = below < 280 && above > below;
@@ -16,10 +17,10 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
   const width = Math.min(rect.width, Math.max(0, viewport.width - 24));
   // Keep the search field visible when the viewport is too short for a full option.
   // In that case drop the margins and padding to use the larger remaining side.
-  const triggerVisible = rect.bottom > viewport.top && rect.top < viewport.bottom;
+  const triggerVisible = rect.bottom > viewport.top && rect.top < limitBottom;
   if (available < 60 && triggerVisible) {
-    const roomAbove = Math.max(0, Math.min(viewport.bottom, rect.top) - viewport.top);
-    const roomBelow = Math.max(0, viewport.bottom - Math.max(viewport.top, rect.bottom));
+    const roomAbove = Math.max(0, Math.min(limitBottom, rect.top) - viewport.top);
+    const roomBelow = Math.max(0, limitBottom - Math.max(viewport.top, rect.bottom));
     const useAbove = roomAbove > roomBelow;
     return {
       position: "fixed", width,

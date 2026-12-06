@@ -58,16 +58,17 @@ export function Select(props: Props) {
   function place() {
     const rect = trigger.current!.getBoundingClientRect();
     const viewport = window.visualViewport;
-    const top = (viewport?.offsetTop ?? 0) + 12;
-    let bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
+    const top = viewport?.offsetTop ?? 0;
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    let limitBottom = bottom;
     if (!trigger.current?.closest("dialog[open]")) {
       const bars = Array.from(document.querySelectorAll<HTMLElement>(".navigation"), (bar) => {
         const style = getComputedStyle(bar);
         return { fixed: style.position === "fixed", visible: bar.getClientRects().length > 0 && style.visibility === "visible", top: bar.getBoundingClientRect().top };
       });
-      bottom = navigationBottom(bottom, bars);
+      limitBottom = navigationBottom(bottom, bars);
     }
-    setPosition(selectPosition(rect, { top: top - 12, bottom: bottom + 12, width: window.innerWidth }));
+    setPosition(selectPosition(rect, { top, bottom, limitBottom, width: window.innerWidth }));
   }
 
   function show(index = Math.max(0, selected)) {
