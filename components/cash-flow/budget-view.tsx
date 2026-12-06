@@ -122,9 +122,9 @@ function BasisToggle({ locale, accrualBasis }: { locale: Locale; accrualBasis: b
   const copy = cashFlowCopy[locale];
   const { pending, notice, run } = useAction(locale);
   return <>
-    <button className="button archived-filter" type="button" role="switch" aria-checked={accrualBasis} aria-describedby="basis-hint" disabled={pending}
+    <button className="button archived-filter basis-toggle" type="button" role="switch" aria-checked={accrualBasis} aria-describedby="basis-hint" disabled={pending}
       onClick={() => void run(() => call("PATCH", "/settings", { accrualBasis: !accrualBasis }))}>
-      {copy.basisToggle}
+      <span className="basis-toggle-label">{copy.basisToggle}</span>
       <span className="archived-filter-track" aria-hidden="true" />
     </button>
     <NoticeLine notice={notice} />
