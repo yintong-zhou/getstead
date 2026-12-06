@@ -11,7 +11,7 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
   const width = Math.min(rect.width, Math.max(0, viewport.width - 24));
   // If the trigger is temporarily outside the viewport, use the visible area until scrolling settles.
   const triggerVisible = rect.top >= top && rect.bottom <= bottom;
-  const fallback = available < 48 && !triggerVisible;
+  const fallback = available === 0 || (available < 48 && !triggerVisible);
   return {
     position: "fixed", width,
     left: Math.max(12, Math.min(rect.left, viewport.width - width - 12)),

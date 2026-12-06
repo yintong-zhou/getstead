@@ -35,3 +35,9 @@ test("keeps a visible search field unobscured in a short viewport", () => {
   assert.equal(position.transform, "translateY(-100%)");
   assert.equal(position.maxHeight, 36);
 });
+
+test("uses the visible area when no space remains around a visible field", () => {
+  const position = selectPosition({ top: 318, bottom: 362, left: 20, width: 300 }, { top: 300, bottom: 380, width: 375 });
+  assert.equal(position.top, 312);
+  assert.equal(position.maxHeight, 56);
+});
