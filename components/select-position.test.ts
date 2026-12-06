@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { navigationBottom, selectPosition } from "./select-position.ts";
+import { navigationBottom, selectPosition, triggerInLayoutViewport } from "./select-position.ts";
+
+test("detects a field scrolled out of the layout viewport", () => {
+  assert.equal(triggerInLayoutViewport({ top: 100, bottom: 144, left: 20, right: 320 }, 375, 800), true);
+  assert.equal(triggerInLayoutViewport({ top: -44, bottom: 0, left: 20, right: 320 }, 375, 800), false);
+  assert.equal(triggerInLayoutViewport({ top: 800, bottom: 844, left: 20, right: 320 }, 375, 800), false);
+  assert.equal(triggerInLayoutViewport({ top: 799, bottom: 843, left: 20, right: 320 }, 375, 800), true);
+});
 
 test("keeps the list within the visible viewport when the keyboard is open", () => {
   const viewport = { top: 100, bottom: 400, width: 375 };

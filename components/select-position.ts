@@ -1,5 +1,10 @@
 import type { CSSProperties } from "react";
 
+/** Test the layout viewport for document scrolling, independently of keyboard resizing. */
+export function triggerInLayoutViewport(rect: { top: number; bottom: number; left: number; right: number }, width: number, height: number): boolean {
+  return rect.bottom > 0 && rect.top < height && rect.right > 0 && rect.left < width;
+}
+
 /** Position the popup within the visible viewport, even while the trigger is scrolling into view. */
 export function selectPosition(rect: { top: number; bottom: number; left: number; width: number }, viewport: { top: number; bottom: number; width: number }): CSSProperties {
   const top = viewport.top + 12;

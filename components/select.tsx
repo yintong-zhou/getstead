@@ -4,7 +4,7 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSS
 import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 import { filterGroups } from "./select-filter";
-import { navigationBottom, selectPosition } from "./select-position";
+import { navigationBottom, selectPosition, triggerInLayoutViewport } from "./select-position";
 
 /** `pinned` options stay visible while the user types a search (e.g. "New category"). */
 type Option = { value: string; label: string; disabled?: boolean; pinned?: boolean };
@@ -115,17 +115,26 @@ export function Select(props: Props) {
       if (!trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false);
     };
     const reposition = () => place();
+    const onScroll = () => {
+      const field = trigger.current;
+      if (field && !triggerInLayoutViewport(field.getBoundingClientRect(), window.innerWidth, window.innerHeight)) {
+        setOpen(false);
+        setText(null);
+      } else {
+        place();
+      }
+    };
     const frame = requestAnimationFrame(reposition);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("scroll", onScroll, true);
     window.visualViewport?.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("scroll", reposition);
     return () => {
       cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.visualViewport?.removeEventListener("resize", reposition);
       window.visualViewport?.removeEventListener("scroll", reposition);
     };
