@@ -176,7 +176,9 @@ export function suggestFromHistory(description: string, kind: CategoryKindName |
     return tokens;
   });
   const useful = (tokens: Set<string>) => [...tokens].filter((token) => owner.get(token) !== null);
-  const wanted = new Set(useful(tokensOf(target)));
+  // Only tokens seen with exactly one category count on the new side, so extra unseen words
+  // ("esselunga via roma milano") do not dilute the score.
+  const wanted = new Set([...tokensOf(target)].filter((token) => owner.get(token)));
 
   const scores = rows.map((row, index) => {
     if (row.text === target) return 2;

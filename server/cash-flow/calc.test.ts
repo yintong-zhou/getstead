@@ -118,6 +118,7 @@ test("history suggests the usual category for similar descriptions of the same k
 
   // Token overlap; numbers and short tokens do not count.
   assert.equal(suggestFromHistory("esselunga via roma", "EXPENSE", [row("Esselunga", "food")]), "food");
+  assert.equal(suggestFromHistory("PAGAMENTO POS ESSELUNGA VIA ROMA MILANO", "EXPENSE", [row("Esselunga", "food")]), "food");
   assert.equal(suggestFromHistory("Bonifico 12345 al", "EXPENSE", [row("Rata 12345 al", "home")]), null);
 
   // The opposite kind is never suggested.
