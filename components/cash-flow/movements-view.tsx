@@ -91,7 +91,7 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
   const creator = useAction(locale);
   const active = accounts.filter((account) => !account.archived);
   const [kind, setKind] = useState<Kind>("EXPENSE");
-  const [accountId, setAccountId] = useState(active[0]?.id ?? "");
+  const [chosenAccountId, setAccountId] = useState(active[0]?.id ?? "");
   const [chosenTo, setToAccountId] = useState(active[1]?.id ?? "");
   const [date, setDate] = useState(today);
   const [arrival, setArrival] = useState("");
@@ -155,6 +155,10 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
     return () => document.removeEventListener("pointerdown", dismissOutside);
   }, [creating, creator.pending, ids, setCreateNotice]);
 
+  // Keep the displayed and submitted account valid when the account list changes.
+  const accountId = active.some((account) => account.id === chosenAccountId)
+    ? chosenAccountId
+    : active[0]?.id ?? "";
   // The destination can never equal the source: fall back to the first other account.
   const toAccountId = chosenTo !== accountId && active.some((account) => account.id === chosenTo)
     ? chosenTo
