@@ -31,7 +31,7 @@ export function Select(props: Props) {
   const search = useRef({ text: "", time: 0 });
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
-  const touch = useRef<{ id: number; scrolled: boolean } | null>(null);
+  const touch = useRef<{ id: number } | null>(null);
   const touchClick = useRef(false);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
@@ -101,17 +101,6 @@ export function Select(props: Props) {
     const filtered = filterGroups(groups, next).flatMap((group) => group.options);
     setActive(Math.max(0, filtered.findIndex((option) => !option.pinned)));
   }
-
-  useEffect(() => {
-    const markScroll = (event: Event) => {
-      const target = event.target;
-      if (touch.current && (target === document || target === window || (target instanceof Node && target.contains(trigger.current)))) {
-        touch.current.scrolled = true;
-      }
-    };
-    window.addEventListener("scroll", markScroll, true);
-    return () => window.removeEventListener("scroll", markScroll, true);
-  }, []);
 
   useEffect(() => {
     const form = trigger.current?.form;
@@ -216,7 +205,7 @@ export function Select(props: Props) {
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
             onFocus={(event) => event.target.select()}
-            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId, scrolled: false } : null; }}
+            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId } : null; }}
             onPointerCancel={(event) => { if (touch.current?.id === event.pointerId) touch.current = null; }}
             onPointerUp={(event) => {
               const start = touch.current;
