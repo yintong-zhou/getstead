@@ -31,7 +31,7 @@ export function Select(props: Props) {
   const search = useRef({ text: "", time: 0 });
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
-  const touch = useRef<{ id: number } | null>(null);
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
   const touchClick = useRef(false);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
@@ -206,12 +206,12 @@ export function Select(props: Props) {
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
             onFocus={(event) => event.target.select()}
-            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId } : null; }}
+            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null; }}
             onPointerCancel={(event) => { if (touch.current?.id === event.pointerId) touch.current = null; }}
             onPointerUp={(event) => {
               const start = touch.current;
               touch.current = null;
-              if (isTouchTap(start, event.pointerId) && !expanded) show();
+              if (isTouchTap(start, { id: event.pointerId, x: event.clientX, y: event.clientY }, event.currentTarget.getBoundingClientRect()) && !expanded) show();
             }}
             onClick={(event) => { if (event.detail !== 0 && touchClick.current) { touchClick.current = false; return; } if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
