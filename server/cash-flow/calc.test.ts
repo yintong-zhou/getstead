@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  applicableLimit, counts, matchRule, normalizePhrase, spentByCategory, spreadRemaining, spreadShares, summarize, varianceOf,
-  type CalcMovement, type LimitRow,
+  applicableLimit, counts, matchRule, normalizePhrase, spentByCategory, spreadRemaining, spreadShares, suggestFromHistory, summarize, varianceOf,
+  type CalcMovement, type HistoryRow, type LimitRow,
 } from "./calc.ts";
 
 const move = (amountCents: number, categoryId: string | null, categoryKind: CalcMovement["categoryKind"], flags: Partial<CalcMovement> = {}): CalcMovement =>
@@ -107,6 +107,30 @@ test("the longest matching phrase wins and ties resolve deterministically", () =
   ];
   assert.equal(matchRule("bar gym", tied)?.categoryId, "2");
   assert.equal(matchRule("bar gym", [...tied].reverse())?.categoryId, "2");
+});
+
+test("history suggests the usual category for similar descriptions of the same kind", () => {
+  const row = (description: string, categoryId: string, kind: HistoryRow["kind"] = "EXPENSE"): HistoryRow => ({ description, categoryId, kind });
+
+  // Exact match: most frequent category, then the most recent (history is newest first).
+  assert.equal(suggestFromHistory("ESSELUNGA", "EXPENSE", [row("esselunga", "fun"), row("Esselunga", "food"), row("Esselunga!", "food")]), "food");
+  assert.equal(suggestFromHistory("esselunga", "EXPENSE", [row("Esselunga", "fun"), row("Esselunga", "food")]), "fun");
+
+  // Token overlap; numbers and short tokens do not count.
+  assert.equal(suggestFromHistory("esselunga via roma", "EXPENSE", [row("Esselunga", "food")]), "food");
+  assert.equal(suggestFromHistory("Bonifico 12345 al", "EXPENSE", [row("Rata 12345 al", "home")]), null);
+
+  // The opposite kind is never suggested.
+  assert.equal(suggestFromHistory("Stipendio ACME", "EXPENSE", [row("Stipendio ACME", "salary", "INCOME")]), null);
+  assert.equal(suggestFromHistory("Stipendio ACME", "INCOME", [row("Stipendio ACME", "salary", "INCOME")]), "salary");
+
+  // Boilerplate shared by several categories does not match on its own.
+  const bank = [row("PAGAMENTO POS FARMACIA", "health"), row("PAGAMENTO POS BAR SOLE", "fun")];
+  assert.equal(suggestFromHistory("Pagamento POS Esselunga", "EXPENSE", bank), null);
+  assert.equal(suggestFromHistory("Pagamento POS farmacia comunale", "EXPENSE", bank), "health");
+
+  assert.equal(suggestFromHistory("nothing relevant", "EXPENSE", bank), null);
+  assert.equal(suggestFromHistory("  ", "EXPENSE", bank), null);
 });
 
 test("a spread splits an expense into shares that differ by at most a cent and add up exactly", () => {

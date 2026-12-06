@@ -128,7 +128,7 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
     if (kind === "TRANSFER" || !description.trim()) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const result = await call<{ categoryId: string | null }>("POST", "/rules/suggest", { description });
+      const result = await call<{ categoryId: string | null }>("POST", "/rules/suggest", { description, kind });
       if (current && result.ok) setSuggestion({ description, categoryId: result.data.categoryId });
     }, 300);
     return () => {
@@ -175,6 +175,8 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
 
   function changeKind(next: Kind) {
     setKind(next);
+    // The suggestion depends on the kind; drop the old one until the new lookup answers.
+    setSuggestion(null);
     if (next === "REFUND" && manual && !expenseIds.has(manual)) setManual(null);
     if (next === "TRANSFER") setCreating(false);
   }

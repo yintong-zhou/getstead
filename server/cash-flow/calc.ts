@@ -145,3 +145,56 @@ export function matchRule<T extends RuleRow>(description: string, rules: readonl
   }
   return best;
 }
+
+/** A past categorised movement, used to suggest a category when no rule matches. */
+export type HistoryRow = { description: string; categoryId: string; kind: CategoryKindName };
+
+/** Minimum Dice overlap of significant tokens for a non-exact match. */
+const HISTORY_MIN_SCORE = 0.5;
+
+/** Significant tokens: at least 3 characters and no digits (dates, card and reference numbers). */
+const tokensOf = (normalized: string) =>
+  new Set(normalized.split(" ").filter((token) => token.length >= 3 && !/\p{N}/u.test(token)));
+
+/**
+ * The category the user usually gives to similar descriptions of the same kind, or null.
+ * `history` is ordered newest first. An exact normalized match beats any token overlap. Tokens seen
+ * with two or more categories (bank boilerplate such as "pagamento pos") are ignored, since they
+ * tell categories apart no better than chance. Among the best-scoring rows the most frequent
+ * category wins, and ties go to the most recent.
+ * ponytail: plain token overlap; with a one-category history boilerplate still matches, add IDF weights if that bites.
+ */
+export function suggestFromHistory(description: string, kind: CategoryKindName | null, history: readonly HistoryRow[]): string | null {
+  const target = normalizePhrase(description);
+  if (!target) return null;
+  const rows = history.filter((row) => !kind || row.kind === kind).map((row) => ({ ...row, text: normalizePhrase(row.description) }));
+
+  const owner = new Map<string, string | null>();
+  const rowTokens = rows.map((row) => {
+    const tokens = tokensOf(row.text);
+    for (const token of tokens) owner.set(token, owner.has(token) && owner.get(token) !== row.categoryId ? null : row.categoryId);
+    return tokens;
+  });
+  const useful = (tokens: Set<string>) => [...tokens].filter((token) => owner.get(token) !== null);
+  const wanted = new Set(useful(tokensOf(target)));
+
+  const scores = rows.map((row, index) => {
+    if (row.text === target) return 2;
+    const tokens = useful(rowTokens[index]);
+    if (!tokens.length || !wanted.size) return 0;
+    const hits = tokens.filter((token) => wanted.has(token)).length;
+    return (2 * hits) / (tokens.length + wanted.size);
+  });
+  const best = Math.max(0, ...scores);
+  if (best < HISTORY_MIN_SCORE) return null;
+
+  // Map iteration follows insertion order, which is recency, so a strict ">" keeps the most recent on ties.
+  const counts = new Map<string, number>();
+  scores.forEach((score, index) => {
+    if (score === best) counts.set(rows[index].categoryId, (counts.get(rows[index].categoryId) ?? 0) + 1);
+  });
+  let winner: string | null = null;
+  let top = 0;
+  for (const [categoryId, count] of counts) if (count > top) [winner, top] = [categoryId, count];
+  return winner;
+}

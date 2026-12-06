@@ -808,8 +808,36 @@ test("category rules: explicit choice wins, then the longest phrase, with a stab
   await createRule(user, { phrase: "alfa bar", categoryId: old.id });
   assert.equal(await byDescription("alfa bar"), old.id);
   await updateCategory(user, old.id, { archived: true });
-  assert.equal(await byDescription("alfa bar"), null);
+  // The archived rule and the "alfa bar" movements filed under it are ignored; the history falls back
+  // to "zeta gym and alfa bar", filed under Food.
+  assert.equal(await byDescription("alfa bar"), food.id);
   await rejectsApi(createRule(user, { phrase: "new phrase", categoryId: old.id }), 422, "validation");
+});
+
+test("category history: same user and kind only, and a rule still wins", async () => {
+  const user = await newUser();
+  const other = await newUser();
+  const checking = await account(user);
+  const food = await category(user, "Food");
+  const fun = await category(user, "Fun");
+  const salary = await category(user, "Salary", "INCOME");
+  await movement(user, checking.id, "2026-11-01", -4_000, { description: "Esselunga", categoryId: food.id });
+  await movement(user, checking.id, "2026-11-02", 200_000, { description: "Stipendio Synthetic", categoryId: salary.id });
+
+  const suggest = async (userId: string, description: string, kind?: string) =>
+    (await suggestForDescription(userId, { description, ...(kind ? { kind } : {}) }));
+  assert.deepEqual(await suggest(user, "esselunga via roma", "EXPENSE"), { categoryId: food.id, rule: null });
+  assert.equal((await suggest(user, "esselunga via roma", "REFUND")).categoryId, food.id);
+  assert.equal((await suggest(user, "Stipendio Synthetic", "EXPENSE")).categoryId, null, "an expense never gets an income category");
+  assert.equal((await suggest(user, "Stipendio Synthetic", "INCOME")).categoryId, salary.id);
+  assert.equal((await suggest(other, "Esselunga", "EXPENSE")).categoryId, null, "another user's history is never read");
+  await rejectsApi(suggestForDescription(user, { description: "x", kind: "TRANSFER" }), 422, "validation");
+
+  // The saved category matches the suggestion, and a remembered phrase beats the history.
+  const saved = await createMovement(user, { accountId: checking.id, bookingDate: "2026-11-03", description: "Esselunga Milano", amountCents: -1_000 });
+  assert.equal(saved.categoryId, food.id);
+  await createRule(user, { phrase: "esselunga", categoryId: fun.id });
+  assert.equal((await suggest(user, "esselunga via roma", "EXPENSE")).categoryId, fun.id);
 });
 
 test("transfers pair across accounts and months, are excluded from totals, and unpair atomically", async () => {
