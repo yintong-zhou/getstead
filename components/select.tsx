@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 import { filterGroups } from "./select-filter";
 import { navigationBottom, selectPosition, triggerInLayoutViewport } from "./select-position";
+import { isTouchTap } from "./select-touch";
 
 /** `pinned` options stay visible while the user types a search (e.g. "New category"). */
 type Option = { value: string; label: string; disabled?: boolean; pinned?: boolean };
@@ -30,7 +31,7 @@ export function Select(props: Props) {
   const search = useRef({ text: "", time: 0 });
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
-  const touch = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
+  const touch = useRef<{ id: number; scrolled: boolean } | null>(null);
   const touchClick = useRef(false);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
@@ -100,6 +101,17 @@ export function Select(props: Props) {
     const filtered = filterGroups(groups, next).flatMap((group) => group.options);
     setActive(Math.max(0, filtered.findIndex((option) => !option.pinned)));
   }
+
+  useEffect(() => {
+    const markScroll = (event: Event) => {
+      const target = event.target;
+      if (touch.current && (target === document || target === window || (target instanceof Node && target.contains(trigger.current)))) {
+        touch.current.scrolled = true;
+      }
+    };
+    window.addEventListener("scroll", markScroll, true);
+    return () => window.removeEventListener("scroll", markScroll, true);
+  }, []);
 
   useEffect(() => {
     const form = trigger.current?.form;
@@ -204,13 +216,12 @@ export function Select(props: Props) {
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
             onFocus={(event) => event.target.select()}
-            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; if (event.pointerType === "touch") touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }; }}
-            onPointerMove={(event) => { const start = touch.current; if (start && start.id === event.pointerId && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) start.moved = true; }}
-            onPointerCancel={() => { touch.current = null; }}
+            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId, scrolled: false } : null; }}
+            onPointerCancel={(event) => { if (touch.current?.id === event.pointerId) touch.current = null; }}
             onPointerUp={(event) => {
               const start = touch.current;
               touch.current = null;
-              if (start && start.id === event.pointerId && !start.moved && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 10 && !expanded) show();
+              if (isTouchTap(start, event.pointerId) && !expanded) show();
             }}
             onClick={(event) => { if (event.detail !== 0 && touchClick.current) { touchClick.current = false; return; } if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
