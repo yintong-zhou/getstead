@@ -11,10 +11,10 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
   const width = Math.min(rect.width, Math.max(0, viewport.width - 24));
   // Keep the search field visible when the viewport is too short for a full option.
   // In that case drop the margins and padding to use the larger remaining side.
-  const triggerVisible = rect.top >= viewport.top && rect.bottom <= viewport.bottom;
+  const triggerVisible = rect.bottom > viewport.top && rect.top < viewport.bottom;
   if (available < 60 && triggerVisible) {
-    const roomAbove = Math.max(0, rect.top - viewport.top);
-    const roomBelow = Math.max(0, viewport.bottom - rect.bottom);
+    const roomAbove = Math.max(0, Math.min(viewport.bottom, rect.top) - viewport.top);
+    const roomBelow = Math.max(0, viewport.bottom - Math.max(viewport.top, rect.bottom));
     const useAbove = roomAbove > roomBelow;
     return {
       position: "fixed", width,

@@ -12,12 +12,11 @@ test("keeps the list within the visible viewport when the keyboard is open", () 
   assert.equal(outside.maxHeight, 276);
 });
 
-test("uses the visible area when the trigger spans a keyboard-reduced viewport", () => {
-  // Before the browser finishes scrolling, neither side of the trigger has room.
+test("does not cover a trigger that spans the viewport while scrolling settles", () => {
   const viewport = { top: 310, bottom: 370, width: 375 };
   const position = selectPosition({ top: 300, bottom: 380, left: 20, width: 300 }, viewport);
-  assert.equal(position.top, 322);
-  assert.equal(position.maxHeight, 36);
+  assert.equal(position.top, 380);
+  assert.equal(position.maxHeight, 0);
 });
 
 test("ignores hidden desktop navigation and respects the visible mobile bar", () => {
@@ -40,6 +39,13 @@ test("keeps the field unobscured when only one pixel remains after margins", () 
   const position = selectPosition({ top: 19, bottom: 63, left: 20, width: 300 }, { top: 0, bottom: 82, width: 375 });
   assert.equal(position.top, 63);
   assert.equal(position.maxHeight, 19);
+  assert.equal(position.padding, 0);
+});
+
+test("uses the space below a partially visible field without covering it", () => {
+  const position = selectPosition({ top: -4, bottom: 40, left: 20, width: 300 }, { top: 0, bottom: 100, width: 375 });
+  assert.equal(position.top, 40);
+  assert.equal(position.maxHeight, 60);
   assert.equal(position.padding, 0);
 });
 
