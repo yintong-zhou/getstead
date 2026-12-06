@@ -9,9 +9,9 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
   const upward = below < 280 && above > below;
   const available = upward ? above : below;
   const width = Math.min(rect.width, Math.max(0, viewport.width - 24));
-  // If the trigger is temporarily outside the viewport, use the visible area until scrolling settles.
-  const triggerVisible = rect.top >= top && rect.bottom <= bottom;
-  const fallback = available === 0 || (available < 48 && !triggerVisible);
+  // A 44px option plus 8px of popup padding on each side needs 60px.
+  // Use the visible area when neither side can fit one complete option.
+  const fallback = available < 60;
   return {
     position: "fixed", width,
     left: Math.max(12, Math.min(rect.left, viewport.width - width - 12)),

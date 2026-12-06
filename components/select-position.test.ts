@@ -30,10 +30,16 @@ test("ignores hidden desktop navigation and respects the visible mobile bar", ()
   assert.equal(position.maxHeight, 280);
 });
 test("keeps a visible search field unobscured in a short viewport", () => {
-  const position = selectPosition({ top: 54, bottom: 98, left: 20, width: 300 }, { top: 0, bottom: 150, width: 375 });
-  assert.equal(position.top, 48);
+  const position = selectPosition({ top: 78, bottom: 122, left: 20, width: 300 }, { top: 0, bottom: 198, width: 375 });
+  assert.equal(position.top, 72);
   assert.equal(position.transform, "translateY(-100%)");
-  assert.equal(position.maxHeight, 36);
+  assert.equal(position.maxHeight, 60);
+});
+
+test("uses the visible area when only one pixel is available beside the field", () => {
+  const position = selectPosition({ top: 19, bottom: 63, left: 20, width: 300 }, { top: 0, bottom: 82, width: 375 });
+  assert.equal(position.top, 12);
+  assert.equal(position.maxHeight, 58);
 });
 
 test("uses the visible area when no space remains around a visible field", () => {
