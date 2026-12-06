@@ -102,6 +102,8 @@ export async function updateTotp(userId: string, sessionToken: string, input: Re
     }, select: { id: true } });
     await tx.loginChallenge.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId, tokenDigest: { not: tokenDigest } } });
+    // Like other sessions, automation tokens may belong to whoever the 2FA change is meant to lock out.
+    await tx.automationToken.deleteMany({ where: { userId } });
     return { totpEnabled };
   });
 }

@@ -125,7 +125,10 @@ export async function resetUserPassword(actorId: string, userId: string) {
   return { temporaryPassword: password };
 }
 
-/** Disabling keeps every row but ends all sessions and pending sign-ins; enabling only lifts the block. */
+/**
+ * Disabling keeps every row but ends all sessions, pending sign-ins and automation tokens, so enabling
+ * the account later does not revive a credential planted before; enabling only lifts the block.
+ */
 export async function setUserDisabled(actorId: string, userId: string, disabled: boolean) {
   notSelf(actorId, userId);
   await db().$transaction(async (tx) => {
@@ -134,6 +137,7 @@ export async function setUserDisabled(actorId: string, userId: string, disabled:
     if (disabled) {
       await tx.session.deleteMany({ where: { userId } });
       await tx.loginChallenge.deleteMany({ where: { userId } });
+      await tx.automationToken.deleteMany({ where: { userId } });
     }
   });
   const path = disabled ? "disable" : "enable";
