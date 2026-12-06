@@ -9,8 +9,22 @@ export function selectPosition(rect: { top: number; bottom: number; left: number
   const upward = below < 280 && above > below;
   const available = upward ? above : below;
   const width = Math.min(rect.width, Math.max(0, viewport.width - 24));
-  // A 44px option plus 8px of popup padding on each side needs 60px.
-  // Use the visible area when neither side can fit one complete option.
+  // Keep the search field visible when the viewport is too short for a full option.
+  // In that case drop the margins and padding to use the larger remaining side.
+  const triggerVisible = rect.top >= viewport.top && rect.bottom <= viewport.bottom;
+  if (available < 60 && triggerVisible) {
+    const roomAbove = Math.max(0, rect.top - viewport.top);
+    const roomBelow = Math.max(0, viewport.bottom - rect.bottom);
+    const useAbove = roomAbove > roomBelow;
+    return {
+      position: "fixed", width,
+      left: Math.max(12, Math.min(rect.left, viewport.width - width - 12)),
+      top: useAbove ? rect.top : rect.bottom,
+      ...(useAbove ? { transform: "translateY(-100%)" } : {}),
+      maxHeight: Math.min(280, useAbove ? roomAbove : roomBelow),
+      padding: 0,
+    };
+  }
   const fallback = available < 60;
   return {
     position: "fixed", width,

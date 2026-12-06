@@ -14,10 +14,10 @@ test("keeps the list within the visible viewport when the keyboard is open", () 
 
 test("uses the visible area when the trigger spans a keyboard-reduced viewport", () => {
   // Before the browser finishes scrolling, neither side of the trigger has room.
-  const viewport = { top: 300, bottom: 380, width: 375 };
+  const viewport = { top: 310, bottom: 370, width: 375 };
   const position = selectPosition({ top: 300, bottom: 380, left: 20, width: 300 }, viewport);
-  assert.equal(position.top, 312);
-  assert.equal(position.maxHeight, 56);
+  assert.equal(position.top, 322);
+  assert.equal(position.maxHeight, 36);
 });
 
 test("ignores hidden desktop navigation and respects the visible mobile bar", () => {
@@ -36,14 +36,15 @@ test("keeps a visible search field unobscured in a short viewport", () => {
   assert.equal(position.maxHeight, 60);
 });
 
-test("uses the visible area when only one pixel is available beside the field", () => {
+test("keeps the field unobscured when only one pixel remains after margins", () => {
   const position = selectPosition({ top: 19, bottom: 63, left: 20, width: 300 }, { top: 0, bottom: 82, width: 375 });
-  assert.equal(position.top, 12);
-  assert.equal(position.maxHeight, 58);
+  assert.equal(position.top, 63);
+  assert.equal(position.maxHeight, 19);
+  assert.equal(position.padding, 0);
 });
 
-test("uses the visible area when no space remains around a visible field", () => {
+test("removes margins when no space remains around a visible field", () => {
   const position = selectPosition({ top: 318, bottom: 362, left: 20, width: 300 }, { top: 300, bottom: 380, width: 375 });
-  assert.equal(position.top, 312);
-  assert.equal(position.maxHeight, 56);
+  assert.equal(position.top, 362);
+  assert.equal(position.maxHeight, 18);
 });
