@@ -283,8 +283,9 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 .button.archived-filter:hover { color: var(--ink); }
 .button.archived-filter[aria-checked="true"] { color: var(--brand-ink); }
-.button.archived-filter.basis-toggle { max-width: 100%; white-space: normal; text-align: start; }
-.basis-toggle-label { min-width: 0; overflow-wrap: anywhere; }
+/* Own full-width row under the month nav: label left, switch right (same as the Settings toggle). */
+.button.archived-filter.basis-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; margin-top: 12px; padding: 0; border: 0; background: transparent; box-shadow: none; backdrop-filter: none; white-space: normal; text-align: start; }
+.basis-toggle-label { min-width: 0; }
 .archived-filter-track {
   position: relative;
   flex: 0 0 60px;
