@@ -149,8 +149,8 @@ function BudgetMonth({ locale, month, currentMonth, rows, accrualBasis }: ViewPr
             <time className="month-nav-label" dateTime={month}>{formatMonth(month, locale)}</time>
             <Step href={month < LAST_MONTH ? link(addMonths(month, 1)) : null} label={copy.nextMonth} direction="next" disabledLabel={copy.lastMonth} />
           </nav>
-          <BasisToggle locale={locale} accrualBasis={accrualBasis} />
         </div>
+        <BasisToggle locale={locale} accrualBasis={accrualBasis} />
         <p className="hint" id="basis-hint">{copy.basisHint}</p>
         <p className="hint">{copy.refundNote}</p>
         {frozen && <p className="hint">{copy.pastMonthNote}</p>}

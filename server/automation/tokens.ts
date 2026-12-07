@@ -32,9 +32,11 @@ export async function authenticateToken(header: string | null, now = new Date())
   if (!tokenDigest) return null;
   const token = await db().automationToken.findUnique({
     where: { tokenDigest },
-    select: { id: true, userId: true, lastUsedAt: true, user: { select: { role: true, mustChangePassword: true, disabledAt: true } } },
+    select: { id: true, userId: true, lastUsedAt: true, expiresAt: true, user: { select: { role: true, mustChangePassword: true, disabledAt: true } } },
   });
   if (!token || !tokenUserAllowed(token.user)) return null;
+  // No expiry unless the user chose one at creation.
+  if (token.expiresAt && token.expiresAt <= now) return null;
   if (!token.lastUsedAt || now.getTime() - token.lastUsedAt.getTime() >= LAST_USED_RESOLUTION_MS) {
     // Best effort: a failed timestamp must not refuse a valid token.
     await db().automationToken.update({ where: { id: token.id }, data: { lastUsedAt: now }, select: { id: true } }).catch(() => undefined);
@@ -42,20 +44,24 @@ export async function authenticateToken(header: string | null, now = new Date())
   return token.userId;
 }
 
-export type TokenDto = { id: string; label: string; createdAt: string; lastUsedAt: string | null };
+export type TokenDto = { id: string; label: string; createdAt: string; lastUsedAt: string | null; expiresAt: string | null };
 
 export async function listTokens(userId: string): Promise<TokenDto[]> {
   const rows = await db().automationToken.findMany({
     where: { userId }, orderBy: { createdAt: "asc" },
-    select: { id: true, label: true, createdAt: true, lastUsedAt: true },
+    select: { id: true, label: true, createdAt: true, lastUsedAt: true, expiresAt: true },
   });
-  return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString(), lastUsedAt: row.lastUsedAt?.toISOString() ?? null }));
+  return rows.map((row) => ({
+    ...row, createdAt: row.createdAt.toISOString(), lastUsedAt: row.lastUsedAt?.toISOString() ?? null, expiresAt: row.expiresAt?.toISOString() ?? null,
+  }));
 }
 
-export async function createToken(userId: string, input: Record<string, unknown>) {
+/** `expiresInDays` is optional: absent, the token never expires. */
+export async function createToken(userId: string, input: Record<string, unknown>, now = new Date()) {
   const { currentPassword, ...fields } = input;
   const reader = new Reader(fields);
   const label = reader.text("label", 40);
+  const days = reader.has("expiresInDays") ? reader.integer("expiresInDays", 1, 365) : undefined;
   reader.done();
   // Creating a long-lived credential needs the password, so a stolen session cannot plant one.
   await verifiedHash(userId, currentPassword);
@@ -63,7 +69,7 @@ export async function createToken(userId: string, input: Record<string, unknown>
 
   const secret = newToken();
   const row = await db().automationToken.create({
-    data: { userId, label, tokenDigest: digestToken(secret)! },
+    data: { userId, label, tokenDigest: digestToken(secret)!, expiresAt: days ? new Date(now.getTime() + days * 86_400_000) : null },
     select: { id: true, label: true },
   });
   await recordEvent({ kind: "SECURITY", code: "automation_token_created", route: "/api/cash-flow/automation-tokens", method: "POST", userId });

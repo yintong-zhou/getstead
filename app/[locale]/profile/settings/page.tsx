@@ -5,7 +5,6 @@ import { UnavailableNotice } from "@/components/auth/auth-shell";
 import { profileCopy } from "@/components/profile/copy";
 import { SettingsView } from "@/components/profile/settings-view";
 import { listTokens, type TokenDto } from "@/server/automation/tokens";
-import { appOrigin } from "@/server/auth/config";
 import { readPageUser } from "@/server/auth/page-access";
 import { getCashReporting } from "@/server/cash-flow/cash-settings";
 import { isLocale } from "@/server/locale";
@@ -35,6 +34,6 @@ export default async function SettingsPage({ params }: Props) {
   }
   const copy = profileCopy[locale];
   return <AppShell locale={locale} current="profile" routePath="/profile/settings" title={copy.settings} subtitle={copy.settingsIntro} profile={user.profile}>
-    <SettingsView locale={locale} admin={user.profile.admin} excludeCash={excludeCash} tokens={tokens} origin={appOrigin().origin} />
+    <SettingsView locale={locale} admin={user.profile.admin} excludeCash={excludeCash} tokens={tokens} />
   </AppShell>;
 }

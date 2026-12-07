@@ -54,10 +54,10 @@ test("a session slides forward with use, never past its absolute cap, and each d
   const slid = await owner.session.findUniqueOrThrow({ where: { tokenDigest: digest } });
   assert.ok(Math.abs(slid.expiresAt.getTime() - (Date.now() + SESSION_IDLE_MS)) < 60_000);
 
-  // Near the 90-day cap the renewal is clamped to the cap.
+  // Within 30 days of the 90-day cap the renewal is clamped to the cap (the expiry itself never starts past the cap).
   await owner.session.update({
     where: { tokenDigest: digest },
-    data: { createdAt: new Date(Date.now() - 89 * day), expiresAt: new Date(Date.now() + 2 * day) },
+    data: { createdAt: new Date(Date.now() - 75 * day), expiresAt: new Date(Date.now() + 2 * day) },
   });
   assert.ok(await readSession(desktop.token));
   const capped = await owner.session.findUniqueOrThrow({ where: { tokenDigest: digest } });

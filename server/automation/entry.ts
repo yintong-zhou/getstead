@@ -4,7 +4,8 @@
 
 import { db } from "../auth/database.ts";
 import { ApiError } from "../cash-flow/errors.ts";
-import { romeToday } from "../cash-flow/dates.ts";
+import { fromDate, romeToday, toDate } from "../cash-flow/dates.ts";
+import { decryptText, movementContext } from "../cash-flow/text-crypto.ts";
 import { parseEuros } from "../cash-flow/money.ts";
 import { createMovement } from "../cash-flow/movements.ts";
 import { Reader } from "../cash-flow/validate.ts";
@@ -51,24 +52,52 @@ export function readEntry(input: Record<string, unknown>, today = romeToday()): 
   return { accountId, bookingDate, description, categoryId, cents, type };
 }
 
-export async function addMovement(userId: string, input: Record<string, unknown>) {
+/** A Shortcut run again after a double tap or a timeout sends the same movement within this window. */
+const DUPLICATE_WINDOW_MS = 2 * 60_000;
+
+/**
+ * The same movement booked in the last two minutes, if any, whether added by a token or in the app. Descriptions are encrypted
+ * per row, so candidates are narrowed in SQL and compared after decryption.
+ * ponytail: two requests racing in the same instant can both pass; add a per-user advisory lock if that shows up.
+ */
+async function recentDuplicate(userId: string, entry: Entry, amountCents: number, now: Date) {
+  const candidates = await db().movement.findMany({
+    where: {
+      userId, accountId: entry.accountId, amountCents, bookingDate: toDate(entry.bookingDate), voidedAt: null,
+      createdAt: { gte: new Date(now.getTime() - DUPLICATE_WINDOW_MS) },
+      ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, description: true, categoryId: true, amountCents: true, bookingDate: true },
+  });
+  return candidates.find((row) => decryptText(userId, movementContext(row.id), row.description) === entry.description) ?? null;
+}
+
+export async function addMovement(userId: string, input: Record<string, unknown>, now = new Date()) {
   const entry = readEntry(input);
   const category = entry.categoryId
     ? await db().category.findFirst({ where: { userId, id: entry.categoryId }, select: { kind: true } })
     : null;
   if (entry.categoryId && !category) throw new ApiError(422, "validation", "categoryId");
   const income = (entry.type ?? (category?.kind === "INCOME" ? "income" : "expense")) === "income";
+  const amountCents = income ? entry.cents : -entry.cents;
 
+  const duplicate = await recentDuplicate(userId, entry, amountCents, now);
   // Built field by field: nothing else from the request (rememberPhrase, future fields) reaches the service.
-  const movement = await createMovement(userId, {
-    accountId: entry.accountId,
-    bookingDate: entry.bookingDate,
-    description: entry.description,
-    amountCents: income ? entry.cents : -entry.cents,
-    ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
-  });
+  const movement = duplicate
+    ? { id: duplicate.id, categoryId: duplicate.categoryId, amountCents: duplicate.amountCents, bookingDate: fromDate(duplicate.bookingDate) }
+    : await createMovement(userId, {
+      accountId: entry.accountId,
+      bookingDate: entry.bookingDate,
+      description: entry.description,
+      amountCents,
+      ...(entry.categoryId ? { categoryId: entry.categoryId } : {}),
+    });
   const named = movement.categoryId
     ? await db().category.findFirst({ where: { userId, id: movement.categoryId }, select: { name: true } })
     : null;
-  return { id: movement.id, amountCents: movement.amountCents, bookingDate: movement.bookingDate, category: named?.name ?? null };
+  return {
+    id: movement.id, amountCents: movement.amountCents, bookingDate: movement.bookingDate, category: named?.name ?? null,
+    duplicate: duplicate !== null,
+  };
 }
