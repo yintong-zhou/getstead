@@ -8,8 +8,8 @@ import { profileCopy } from "./copy";
 import { GlassSettings } from "./glass-settings";
 import { ThemeSettings } from "./theme-settings";
 
-export function SettingsView({ locale, admin, excludeCash, tokens, accounts, origin }: {
-  locale: Locale; admin: boolean; excludeCash: boolean; tokens: TokenDto[]; accounts: Record<string, string>; origin: string;
+export function SettingsView({ locale, admin, excludeCash, tokens }: {
+  locale: Locale; admin: boolean; excludeCash: boolean; tokens: TokenDto[];
 }) {
   const copy = profileCopy[locale];
   return <div className="profile-grid">
@@ -24,7 +24,7 @@ export function SettingsView({ locale, admin, excludeCash, tokens, accounts, ori
     </section>
     {!admin && <>
       <CashReportingSettings locale={locale} excludeCash={excludeCash} />
-      <AutomationSettings locale={locale} tokens={tokens} accounts={accounts} origin={origin} />
+      <AutomationSettings locale={locale} tokens={tokens} />
       <BackupSettings locale={locale} />
     </>}
   </div>;

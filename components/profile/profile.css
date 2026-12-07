@@ -87,13 +87,18 @@
   display: block; margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all;
 }
-.automation-howto { margin-top: 16px; }
-.automation-howto summary { min-height: 44px; display: flex; align-items: center; color: var(--brand-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
-.automation-howto h3 { margin-top: 16px; color: var(--ink); font-size: 13px; }
-.automation-howto ol, .automation-howto ul { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 20px; }
-.automation-howto p { margin-top: 8px; }
-.automation-howto p + p { margin-top: 6px; }
-.automation-howto code { overflow-wrap: anywhere; }
+.profile-card .automation-guide-link { margin-top: 16px; }
+/* The Shortcut guide page (app/[locale]/profile/settings/automation): long-form reading, body-size text. */
+@media (min-width: 768px) { .profile-grid.automation-guide { grid-template-columns: minmax(0, 720px); } }
+.automation-guide .profile-card { font-size: 15px; line-height: 1.6; }
+.automation-guide h3 { margin-top: 20px; font-size: 15px; }
+.automation-guide ol, .automation-guide ul { display: grid; gap: 10px; margin: 12px 0 0; padding-inline-start: 22px; }
+.automation-guide ol { list-style: decimal; }
+.automation-guide ul { list-style: disc; }
+.automation-guide li::marker { color: var(--muted); font-weight: 600; }
+.automation-guide p { margin-top: 10px; }
+.automation-guide .profile-hint a { color: var(--brand-ink); font-weight: 600; }
+.automation-guide code { overflow-wrap: anywhere; font-size: 13px; }
 .backup-file-field { margin-top: 16px; }
 .backup-file-field .field { padding: 6px 8px; }
 .backup-file-field .field::file-selector-button {
