@@ -7,16 +7,17 @@ import type { TokenDto } from "@/server/automation/tokens";
 import { call } from "../cash-flow/api";
 import { NoticeLine, useAction } from "../cash-flow/use-action";
 import { useConfirm } from "../confirm-dialog";
+import { CopyValue } from "./copy-value";
 import { profileCopy } from "./copy";
 
 export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens: TokenDto[] }) {
   const copy = profileCopy[locale];
   const text = copy.automation;
   const [created, setCreated] = useState<string | null>(null);
-  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">("idle");
   const request = useAction(locale, (result) => copy.errors[result.error] ?? copy.errors.generic);
   const { confirm, dialog } = useConfirm(copy.cancel);
   const date = (iso: string | null) => iso ? new Date(iso).toLocaleDateString(locale) : text.never;
+  const labels = { copy: text.copy, copied: text.copiedShort, failed: text.copyFailed };
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,7 +28,6 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
     }));
     if (result) {
       form.reset();
-      setCopyStatus("idle");
       setCreated(result.data.token);
     }
   }
@@ -35,15 +35,6 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
   async function revoke(token: TokenDto) {
     if (!await confirm(text.confirmRevoke(token.label), text.revoke, true)) return;
     await request.run(() => call("DELETE", `/automation-tokens/${token.id}`), text.revoked);
-  }
-
-  async function copyToken() {
-    try {
-      await navigator.clipboard.writeText(created ?? "");
-      setCopyStatus("copied");
-    } catch {
-      setCopyStatus("failed");
-    }
   }
 
   return <section className="card profile-card" aria-labelledby="automation-title">
@@ -57,12 +48,14 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
     </ul>}
     {created ? <div className="automation-created">
       <p className="profile-hint">{text.once}</p>
-      <code className="automation-token">{created}</code>
+      <div className="guide-values">
+        <CopyValue label={text.tokenForShortcut} value={`Bearer ${created}`} {...labels} />
+        <CopyValue label={text.tokenOnly} value={created} {...labels} />
+      </div>
+      <p className="profile-hint">{text.headerHint}</p>
       <div className="profile-languages">
-        <button type="button" className="button" onClick={copyToken}>{text.copy}</button>
         <button type="button" className="button button-quiet" onClick={() => setCreated(null)}>{text.done}</button>
       </div>
-      <span className="profile-hint" role="status">{copyStatus === "copied" ? text.copied : copyStatus === "failed" ? text.copyFailed : ""}</span>
     </div> : <form method="post" onSubmit={create}>
       <div className="form-field">
         <label htmlFor="automation-label">{text.label}</label>
@@ -75,7 +68,9 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
       </div>
       <button className="button" disabled={request.pending}>{request.pending ? text.creating : text.create}</button>
     </form>}
-    <Link className="button button-quiet automation-guide-link" href={`/${locale}/profile/settings/automation`}>{text.openGuide}</Link>
+    {/* While the token is on screen, the guide opens in a new tab so the token stays here to copy. */}
+    <Link className="button button-quiet automation-guide-link" href={`/${locale}/profile/settings/automation`}
+      {...created ? { target: "_blank", rel: "noopener" } : {}}>{text.openGuide}</Link>
     <NoticeLine notice={request.notice} />
     {dialog}
   </section>;
