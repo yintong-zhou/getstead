@@ -227,6 +227,43 @@ async function setVoided(userId: string, id: string, voided: boolean) {
   });
 }
 
+/**
+ * Voided movements can be deleted for good. They never count in totals, so nothing recalculates; they only
+ * stop blocking the deletion of their account or category. The database refuses to delete a live row.
+ * A voided movement cannot be paired, settle an occurrence or pay a bill (all refuse voided ones), so the
+ * links are checked only as a backstop for the RESTRICT foreign keys.
+ */
+export async function deleteMovement(userId: string, id: string) {
+  await db().$transaction(async (tx) => {
+    await lockMovements(tx, userId, [id]);
+    const current = await tx.movement.findUniqueOrThrow({
+      where: { userId_id: { userId, id } },
+      select: { voidedAt: true, transferId: true, occurrence: { select: { id: true } }, utilityBill: { select: { id: true } }, condoCharge: { select: { id: true } } },
+    });
+    if (!current.voidedAt) throw conflict("not_voided");
+    if (current.transferId) throw conflict("paired");
+    if (current.occurrence || current.condoCharge) throw conflict("linked");
+    if (current.utilityBill) throw conflict("bill_linked");
+    await tx.movement.delete({ where: { userId_id: { userId, id } } });
+  });
+}
+
+const unlinkedVoided = (userId: string) => ({
+  userId, voidedAt: { not: null }, transferId: null,
+  occurrence: { is: null }, utilityBill: { is: null }, condoCharge: { is: null },
+}) satisfies Prisma.MovementWhereInput;
+
+/** How many voided movements `purgeVoided` would delete. */
+export function countVoided(userId: string) {
+  return db().movement.count({ where: unlinkedVoided(userId) });
+}
+
+/** Deletes every voided movement of the user in one statement; a row restored meanwhile is not matched. */
+export async function purgeVoided(userId: string) {
+  const { count } = await db().movement.deleteMany({ where: unlinkedVoided(userId) });
+  return { deleted: count };
+}
+
 export async function updateMovement(userId: string, id: string, input: Record<string, unknown>) {
   const reader = new Reader(input);
   const voided = reader.optionalBool("voided");

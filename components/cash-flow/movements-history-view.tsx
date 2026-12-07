@@ -9,10 +9,13 @@ import type { Locale } from "@/server/locale";
 import { addMonths, formatMonth } from "../format";
 import { Select } from "../select";
 import { euros } from "../euros";
+import { call } from "./api";
+import { useConfirm } from "../confirm-dialog";
 import { cashFlowCopy } from "./copy";
 import { movementsCopy } from "./movements-copy";
 import { HISTORY_TYPES, historyHref, type HistoryQuery, type HistoryType } from "./movements-query";
 import { Pager, Row, Step } from "./movements-view";
+import { NoticeLine, useAction } from "./use-action";
 
 type Props = {
   locale: Locale;
@@ -21,13 +24,17 @@ type Props = {
   categories: CategoryDto[];
   query: HistoryQuery;
   register: { movements: MovementDto[]; hasMore: boolean; totalCents: number };
+  /** Voided movements that can be deleted for good (not linked to a transfer, occurrence or bill). */
+  voidedCount: number;
 };
 
 /** One paginated register. The URL holds every filter; changing a filter drops the page. */
-export function MovementsHistory({ locale, today, accounts, categories, query, register }: Props) {
+export function MovementsHistory({ locale, today, accounts, categories, query, register, voidedCount }: Props) {
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
   const router = useRouter();
+  const { pending, notice, run, setNotice } = useAction(locale);
+  const { confirm, dialog } = useConfirm(copy.cancel);
   const { month, type, accountId, categoryId, page, pageSize } = query;
   const allPeriods = month === "all";
   const filtered = type !== "all" || Boolean(accountId || categoryId);
@@ -92,7 +99,7 @@ export function MovementsHistory({ locale, today, accounts, categories, query, r
           </div>
         ) : (
           <ul className="rows movement-list">{register.movements.map((movement) => (
-            <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} />
+            <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} onDeleted={setNotice} />
           ))}</ul>
         )}
         <div className="history-page-controls">
@@ -104,6 +111,24 @@ export function MovementsHistory({ locale, today, accounts, categories, query, r
           <Pager copy={copy} title={copy.movementList} page={page} hasMore={register.hasMore} href={pageLink} />
         </div>
       </section>
+
+      {voidedCount > 0 && (
+        <section className="card stack-half" aria-labelledby="history-voided-title">
+          <h2 id="history-voided-title">{extra.voidedTitle}</h2>
+          <p className="hint">{extra.voidedHint}</p>
+          <button className="button button-quiet" type="button" disabled={pending}
+            onClick={async () => {
+              if (await confirm(extra.confirmDeleteAllVoided(voidedCount), copy.delete, true)) {
+                run(() => call<{ deleted: number }>("DELETE", "/movements?voided=1"), (data) => ({ kind: "ok", text: extra.allVoidedDeleted(data.deleted) }));
+              }
+            }}>
+            {extra.deleteAllVoided(voidedCount)}
+          </button>
+        </section>
+      )}
+      {/* Outside the section: it disappears once the last voided movement is gone, and the toast must outlive it. */}
+      <NoticeLine notice={notice} />
+      {dialog}
     </div>
   );
 }

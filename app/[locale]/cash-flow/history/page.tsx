@@ -8,7 +8,7 @@ import { historyHref, parseHistoryQuery, registerParams } from "@/components/cas
 import { readPageUser } from "@/server/auth/page-access";
 import { listAccounts, listCategories } from "@/server/cash-flow/catalog";
 import { romeToday } from "@/server/cash-flow/dates";
-import { listMovementsPage } from "@/server/cash-flow/movements";
+import { countVoided, listMovementsPage } from "@/server/cash-flow/movements";
 import { isLocale } from "@/server/locale";
 
 export const runtime = "nodejs";
@@ -40,12 +40,13 @@ export default async function MovementsHistoryPage({ params, searchParams }: Pro
 
   let data;
   try {
-    const [accounts, categories, register] = await Promise.all([
+    const [accounts, categories, register, voidedCount] = await Promise.all([
       listAccounts(user.userId, true),
       listCategories(user.userId, true),
       listMovementsPage(user.userId, registerParams(query)),
+      countVoided(user.userId),
     ]);
-    data = { accounts, categories, register };
+    data = { accounts, categories, register, voidedCount };
   } catch {
     return <UnavailableNotice locale={locale} path={PATH} />;
   }

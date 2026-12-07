@@ -25,7 +25,7 @@ import { addDays, toDate } from "./dates.ts";
 import { ApiError } from "./errors.ts";
 import { api } from "./http.ts";
 import {
-  createMovement, createTransfer, getMovement, listMovements, listMovementsPage, pairMovements, transferCandidates,
+  countVoided, createMovement, createTransfer, deleteMovement, getMovement, listMovements, listMovementsPage, pairMovements, purgeVoided, transferCandidates,
   unpairTransfer, updateMovement, setSpread, closeSpread,
   type MovementDto,
 } from "./movements.ts";
@@ -612,20 +612,73 @@ test("the database refuses cross-user links and invalid rows even without the se
   `;
 });
 
-test("the runtime role has no DELETE on history tables and cannot rewrite ownership", async (t) => {
+test("the runtime role cannot truncate history tables, rewrite ownership, or delete a live movement", async (t) => {
   const [{ owner }] = await db().$queryRaw<{ owner: boolean }[]>`
-    SELECT has_table_privilege(current_user, 'stead_movements', 'DELETE') AS owner
+    SELECT has_table_privilege(current_user, 'stead_movements', 'TRUNCATE') AS owner
   `;
   if (owner) {
     t.skip("DATABASE_URL is a privileged role; point it at the runtime role to check the grants");
     return;
   }
   const rejected = /permission denied/i;
-  await assert.rejects(db().$executeRaw`DELETE FROM stead_movements`, rejected);
+  // DELETE is granted, but a trigger keeps it to voided rows, for the owner role too.
+  const user = await newUser();
+  const live = await movement(user, (await account(user)).id, "2026-11-03", -100);
+  for (const run of [
+    () => db().$executeRaw`DELETE FROM stead_movements WHERE movement_id = ${live.id}::uuid`,
+    () => admin.$executeRaw`DELETE FROM stead_movements WHERE movement_id = ${live.id}::uuid`,
+  ]) await assert.rejects(run(), /only a voided movement can be deleted/i);
+  assert.equal((await getMovement(user, live.id)).id, live.id);
   // Accounts are DELETE-able only while unreferenced: the RESTRICT foreign keys refuse the rest (see the deletion tests).
   await assert.rejects(db().$executeRaw`TRUNCATE stead_movements`, rejected);
   await assert.rejects(db().$executeRaw`UPDATE stead_movements SET user_id = user_id`, rejected);
   await assert.rejects(db().$executeRaw`UPDATE stead_accounts SET user_id = user_id`, rejected);
+});
+
+test("voided movements are deleted for good, one by one or all together; live, linked and other users' rows are never touched", async () => {
+  const { deleteAccount } = await import("./catalog.ts");
+  const [user, other] = [await newUser(), await newUser()];
+  const checking = await account(user);
+  const card = await account(user, "Synthetic card", "CARD");
+  const spare = await account(user, "Synthetic spare", "SAVINGS");
+  const live = await movement(user, checking.id, "2026-11-03", -1_000);
+  const [one, two, three] = [await movement(user, checking.id, "2026-11-04", -200), await movement(user, checking.id, "2026-11-05", -300), await movement(user, checking.id, "2026-11-06", -400)];
+  for (const row of [one, two, three]) await updateMovement(user, row.id, { voided: true });
+  // A voided leg of a transfer cannot be made through the service, so the pair is built first and voided by the owner role.
+  const out = await movement(user, checking.id, "2026-11-07", -500);
+  const into = await movement(user, card.id, "2026-11-07", 500);
+  await pairMovements(user, { movementIds: [out.id, into.id] });
+  await admin.movement.update({ where: { id: out.id }, data: { voidedAt: new Date() } });
+
+  assert.equal(await countVoided(user), 3, "a paired leg is not deletable, so it is not counted");
+  const before = (await monthSummary(user, "2026-11")).expenseCents;
+
+  await rejectsApi(deleteMovement(user, live.id), 409, "not_voided");
+  await rejectsApi(deleteMovement(user, out.id), 409, "paired");
+  await rejectsMissing(deleteMovement(other, one.id));
+  assert.equal((await getMovement(user, one.id)).voided, true, "another user cannot delete it");
+
+  await deleteMovement(user, one.id);
+  await rejectsMissing(getMovement(user, one.id));
+  await rejectsMissing(deleteMovement(user, one.id));
+  assert.equal((await monthSummary(user, "2026-11")).expenseCents, before, "a voided movement was already out of every total");
+
+  const otherVoided = await movement(other, (await account(other)).id, "2026-11-04", -700);
+  await updateMovement(other, otherVoided.id, { voided: true });
+  assert.deepEqual(await purgeVoided(user), { deleted: 2 });
+  assert.equal(await countVoided(user), 0);
+  assert.equal((await getMovement(user, live.id)).voided, false, "live movements stay");
+  assert.equal((await getMovement(user, out.id)).transferId !== null, true, "a paired leg stays");
+  assert.equal((await getMovement(other, otherVoided.id)).voided, true, "another user's voided movement stays");
+  assert.deepEqual(await purgeVoided(user), { deleted: 0 });
+
+  // The point of deleting: a voided movement no longer blocks deleting its account.
+  const parked = await movement(user, spare.id, "2026-11-08", -50);
+  await updateMovement(user, parked.id, { voided: true });
+  await rejectsApi(deleteAccount(user, spare.id), 409, "account_in_use");
+  await deleteMovement(user, parked.id);
+  await updateAccount(user, spare.id, { archived: true });
+  await deleteAccount(user, spare.id);
 });
 
 test("descriptions are encrypted at rest, bound to their row, and never need plaintext columns", async () => {

@@ -10,6 +10,7 @@ import type { MovementDto } from "@/server/cash-flow/movements";
 import { type Locale } from "@/server/locale";
 import { addMonths, formatDay, formatMonth } from "../format";
 import { categoryIcon } from "../category-icon";
+import { useConfirm } from "../confirm-dialog";
 import { Icon } from "../icon";
 import { Select, type SelectGroup } from "../select";
 import { amountInputProps } from "../amount-input";
@@ -20,7 +21,7 @@ import { currentSuggestion, movementBody, type Suggestion } from "./movement-bod
 import { movementsCopy } from "./movements-copy";
 import { historyHref } from "./movements-query";
 import { MoreActions } from "./more-actions";
-import { NoticeLine, useAction } from "./use-action";
+import { NoticeLine, useAction, type Notice } from "./use-action";
 import { euros } from "@/components/euros";
 import "./movements.css";
 
@@ -561,12 +562,15 @@ function CloseSpreadForm({ locale, movement, today, onDone }: { locale: Locale; 
 }
 
 /** One compact row shared by previews and history. */
-export function Row({ locale, movement, accounts, categories, today }: {
+export function Row({ locale, movement, accounts, categories, today, onDeleted }: {
   locale: Locale; movement: MovementDto; accounts: AccountDto[]; categories: CategoryDto[]; today: string;
+  /** A deleted row unmounts, and its own toast with it, so the list reports the deletion. */
+  onDeleted?: (notice: NonNullable<Notice>) => void;
 }) {
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
   const { pending, notice, run } = useAction(locale);
+  const { confirm, dialog } = useConfirm(copy.cancel);
   const [mode, setMode] = useState<"view" | "edit" | "spread" | "close">("view");
   const actionTrigger = useRef<HTMLElement>(null);
   const account = accounts.find((item) => item.id === movement.accountId);
@@ -648,6 +652,18 @@ export function Row({ locale, movement, accounts, categories, today }: {
                   {movement.voided ? copy.unvoid : copy.void}
                 </button>
               )}
+              {movement.voided && !paired && !linked && (
+                <button
+                  className="button button-quiet" type="button" disabled={pending}
+                  onClick={async () => {
+                    if (!await confirm(extra.confirmDeleteVoided, copy.delete, true)) return;
+                    const result = await run(() => call("DELETE", `/movements/${movement.id}`), onDeleted ? undefined : extra.voidedDeleted);
+                    if (result && onDeleted) onDeleted({ kind: "ok", text: extra.voidedDeleted });
+                  }}
+                >
+                  {extra.deleteVoided}
+                </button>
+              )}
           </MoreActions>
         )}
       </div>
@@ -655,6 +671,7 @@ export function Row({ locale, movement, accounts, categories, today }: {
       {mode === "spread" && <SpreadForm locale={locale} movement={movement} onDone={backToView} />}
       {mode === "close" && <CloseSpreadForm locale={locale} movement={movement} today={today} onDone={backToView} />}
       <NoticeLine notice={notice} />
+      {dialog}
     </li>
   );
 }
@@ -685,6 +702,7 @@ export function MovementsView(props: Props) {
   const { locale, month, today, accounts, categories, incoming, outgoing, transfers, summary, show } = props;
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
+  const [deleted, setDeleted] = useState<Notice>(null);
 
   /** The preview length is part of the URL, so it is kept when the month changes. */
   const link = (target: string, rows = show) => `/${locale}/cash-flow?month=${target}${rows === 5 ? "&show=5" : ""}`;
@@ -700,12 +718,13 @@ export function MovementsView(props: Props) {
 
   const list = (rows: MovementDto[]) => (
     <ul className="rows movement-list">{rows.map((movement) => (
-      <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} />
+      <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} onDeleted={setDeleted} />
     ))}</ul>
   );
 
   return (
     <div className="stack cash-flow-view">
+      <NoticeLine notice={deleted} />
       <NewMovement userId={props.userId} locale={locale} today={today} accounts={accounts} categories={categories} />
 
       <section className="card" aria-labelledby="register-title">

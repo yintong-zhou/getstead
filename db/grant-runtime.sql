@@ -18,7 +18,8 @@ GRANT SELECT, INSERT, DELETE ON public.stead_automation_requests TO stead_auth_a
 GRANT UPDATE (email, password_hash, display_name, exclude_cash, accrual_basis, api_enabled) ON public.stead_users TO stead_auth_app;
 
 -- Cash flow and budget (M1). Least privilege: no table is TRUNCATE-able, rows that carry history
--- are never DELETEd (movements are voided instead; an account or a category is
+-- are never DELETEd (movements are voided first; only a voided one can be deleted, which the
+-- stead_movements_delete_voided_only trigger enforces; an account or a category is
 -- DELETEd only while no movement or template references it, which the RESTRICT foreign keys enforce),
 -- and UPDATE is limited to the columns the services actually change.
 GRANT SELECT, INSERT ON public.stead_accounts, public.stead_categories, public.stead_movements,
@@ -28,7 +29,7 @@ GRANT SELECT, INSERT, UPDATE (image_enc), DELETE ON public.stead_account_logos T
 GRANT UPDATE (name, archived_at), DELETE ON public.stead_categories TO stead_auth_app;
 GRANT UPDATE (account_id, category_id, booking_date, description_enc, amount_cents, voided_at, transfer_id, transfer_leg,
   spread_months, spread_closed_on) ON public.stead_movements TO stead_auth_app;
-GRANT DELETE ON public.stead_recurring_templates TO stead_auth_app;
+GRANT DELETE ON public.stead_movements, public.stead_recurring_templates TO stead_auth_app;
 GRANT UPDATE (account_id, category_id, description_enc, amount_cents, end_date, archived_at, deleted_at)
   ON public.stead_recurring_templates TO stead_auth_app;
 
