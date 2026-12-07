@@ -65,6 +65,26 @@ test("creating a token needs the password; the secret is returned once and only 
   assert.ok(listed.lastUsedAt, "a use records the last-use time");
 });
 
+test("a token never expires unless an expiry is chosen at creation", async () => {
+  const userId = await user();
+  const now = new Date();
+  const day = 86_400_000;
+  const later = (days: number) => new Date(now.getTime() + days * day);
+
+  const forever = await createToken(userId, { label: "Forever", currentPassword: password }, now);
+  assert.equal(await authenticateToken(bearer(forever.token), later(3650)), userId, "no expiry: still valid after ten years");
+
+  const monthly = await createToken(userId, { label: "Monthly", currentPassword: password, expiresInDays: 30 }, now);
+  assert.equal(await authenticateToken(bearer(monthly.token), later(29)), userId);
+  assert.equal(await authenticateToken(bearer(monthly.token), later(30)), null, "expired at the chosen time");
+
+  const listed = await listTokens(userId);
+  assert.deepEqual(listed.map((token) => token.expiresAt), [null, later(30).toISOString()]);
+  for (const expiresInDays of [0, 366, "30", 1.5]) {
+    await rejectsApi(createToken(userId, { label: "Bad", currentPassword: password, expiresInDays }), 422, "validation");
+  }
+});
+
 test("a user holds at most ten tokens", async () => {
   const userId = await user();
   await owner.automationToken.createMany({

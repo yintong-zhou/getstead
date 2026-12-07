@@ -23,8 +23,9 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
+    const days = data.get("expiresInDays");
     const result = await request.run(() => call<{ token: string }>("POST", "/automation-tokens", {
-      label: data.get("label"), currentPassword: data.get("currentPassword"),
+      label: data.get("label"), currentPassword: data.get("currentPassword"), ...days ? { expiresInDays: Number(days) } : {},
     }));
     if (result) {
       form.reset();
@@ -42,7 +43,9 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
     <p className="profile-hint">{text.hint}</p>
     {tokens.length === 0 ? <p className="profile-hint">{text.none}</p> : <ul className="automation-tokens">
       {tokens.map((token) => <li key={token.id}>
-        <span><strong>{token.label}</strong> · {text.created} {date(token.createdAt)} · {text.lastUsed} {date(token.lastUsedAt)}</span>
+        <span><strong>{token.label}</strong> · {text.created} {date(token.createdAt)} · {text.lastUsed} {date(token.lastUsedAt)} · {
+          !token.expiresAt ? text.noExpiry : `${new Date(token.expiresAt) <= new Date() ? text.expired : text.expires} ${date(token.expiresAt)}`
+        }</span>
         <button type="button" className="button button-quiet" disabled={request.pending} onClick={() => void revoke(token)}>{text.revoke}</button>
       </li>)}
     </ul>}
@@ -61,6 +64,13 @@ export function AutomationSettings({ locale, tokens }: { locale: Locale; tokens:
         <label htmlFor="automation-label">{text.label}</label>
         <input className="field" id="automation-label" name="label" type="text" maxLength={40} required aria-describedby="automation-label-hint" />
         <p className="profile-hint" id="automation-label-hint">{text.labelHint}</p>
+      </div>
+      <div className="form-field">
+        <label htmlFor="automation-expiry">{text.expiry}</label>
+        <select className="field" id="automation-expiry" name="expiresInDays" defaultValue="" aria-describedby="automation-expiry-hint">
+          {text.expiryOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+        <p className="profile-hint" id="automation-expiry-hint">{text.expiryHint}</p>
       </div>
       <div className="form-field">
         <label htmlFor="automation-password">{copy.currentPassword}</label>
