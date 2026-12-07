@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/server/locale";
+import { AccountPicker } from "./account-picker";
 import { CopyValue } from "./copy-value";
 import { profileCopy } from "./copy";
 
@@ -14,10 +15,7 @@ export function AutomationGuide({ locale, accounts, origin }: { locale: Locale; 
 
   const accountList = Object.keys(accounts).length === 0
     ? <p className="profile-hint">{text.noAccounts}</p>
-    : <div className="guide-values">
-      <h3>{text.accountIds}</h3>
-      {Object.entries(accounts).map(([name, id]) => <CopyValue key={id} label={name} value={id} {...labels} />)}
-    </div>;
+    : <AccountPicker accounts={accounts} label={text.accountIds} labels={labels} />;
 
   const steps = (list: readonly Step[]) => <ol className="guide-steps">
     {list.map((step) => <li key={step.text}>
