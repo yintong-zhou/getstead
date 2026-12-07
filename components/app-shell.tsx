@@ -9,6 +9,7 @@ import { BrandMark } from "./brand-mark";
 import { Icon } from "./icon";
 import { PageEnter } from "./page-enter";
 import { MarketRefresh } from "./market-refresh";
+import { Workspace } from "./workspace";
 import { marketDataEnabled } from "@/server/investments/market-data";
 import "./cash-flow/cash-flow.css";
 
@@ -85,72 +86,59 @@ export function AppShell({ locale, current, title, subtitle, action, query = "",
   const profileMenu = <ProfileMenu locale={locale} profile={profile} currentPath={currentPath} query={query} />;
 
   return (
-    <div className="workspace">
-      {!admin && !profile.mustChangePassword && current !== "investments" && marketDataEnabled() && <MarketRefresh />}
-      <a className="skip-link" href="#main">{copy.skip}</a>
-      <aside className="sidebar">
-        <div className="wordmark"><BrandMark /><span>getstead</span></div>
-        <nav className={`navigation desktop-navigation${admin ? " admin-navigation" : ""}`} aria-label={copy.navigation}>
-          {desktopItems.map(({ id, path, icon, label, short }) => (
+    <Workspace
+      wordmark={<><BrandMark /><span>getstead</span></>}
+      items={desktopItems.map(({ id, path, icon, label, short }) => ({ id, href: `/${locale}${path}`, icon, label, short, current: marker(id, path) }))}
+      navLabel={copy.navigation}
+      navClassName={`navigation desktop-navigation${admin ? " admin-navigation" : ""}`}
+      profile={profileMenu}
+      labels={{ collapse: copy.collapseSidebar, expand: copy.expandSidebar }}
+      before={<>
+        {!admin && !profile.mustChangePassword && current !== "investments" && marketDataEnabled() && <MarketRefresh />}
+        <a className="skip-link" href="#main">{copy.skip}</a>
+      </>}
+      after={<>
+        <nav className={`navigation mobile-navigation${admin ? " admin-navigation" : ""}`} aria-label={copy.navigation}
+          style={admin ? { gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` } : undefined}>
+          {mobileItems.map(({ id, path, icon, label, mobile }) => (
             <Link
               key={id}
               className="nav-item"
               href={`/${locale}${path}`}
-              title={label}
               aria-label={label}
-              aria-current={marker(id, path)}
+              aria-current={marker(id, path) ?? (id === tab?.id ? "true" : undefined)}
             >
               <Icon name={icon} />
-              <span className="nav-label-short" aria-hidden="true">{short}</span>
-              <span className="nav-label-full" aria-hidden="true">{label}</span>
+              <span className="nav-label-mobile" aria-hidden="true">{mobile}</span>
             </Link>
           ))}
         </nav>
-        <div className="sidebar-profile">{profileMenu}</div>
-      </aside>
-
-      <main id="main" className="main-content" tabIndex={-1}>
-        <div className="page">
-          <header className="page-head">
-            <div className="utility-bar">
-              <div className="wordmark mobile-wordmark"><BrandMark /><span>getstead</span></div>
-              {profileMenu}
+        <div id="toast-region" className="toast-region" />
+      </>}
+    >
+      <div className="page">
+        <header className="page-head">
+          <div className="utility-bar">
+            <div className="wordmark mobile-wordmark"><BrandMark /><span>getstead</span></div>
+            {profileMenu}
+          </div>
+          <div className="page-title-row">
+            <div>
+              <h1>{title}</h1>
+              {subtitle && <p className="month-label">{subtitle}</p>}
             </div>
-            <div className="page-title-row">
-              <div>
-                <h1>{title}</h1>
-                {subtitle && <p className="month-label">{subtitle}</p>}
-              </div>
-              {action}
-            </div>
-            {subs && tab && (
-              <nav className="section-nav" aria-label={copy.subNav[tab.label as "cashFlow" | "netWorth"]}>
-                {subs.map(({ id, path, label }) => (
-                  <Link key={id} className="section-link" href={`/${locale}${path}`} aria-current={marker(id, path)}>{copy.subNav[label]}</Link>
-                ))}
-              </nav>
-            )}
-          </header>
-          <PageEnter>{children}</PageEnter>
-        </div>
-      </main>
-
-      <nav className={`navigation mobile-navigation${admin ? " admin-navigation" : ""}`} aria-label={copy.navigation}
-        style={admin ? { gridTemplateColumns: `repeat(${mobileItems.length}, minmax(0, 1fr))` } : undefined}>
-        {mobileItems.map(({ id, path, icon, label, mobile }) => (
-          <Link
-            key={id}
-            className="nav-item"
-            href={`/${locale}${path}`}
-            aria-label={label}
-            aria-current={marker(id, path) ?? (id === tab?.id ? "true" : undefined)}
-          >
-            <Icon name={icon} />
-            <span className="nav-label-mobile" aria-hidden="true">{mobile}</span>
-          </Link>
-        ))}
-      </nav>
-      <div id="toast-region" className="toast-region" />
-    </div>
+            {action}
+          </div>
+          {subs && tab && (
+            <nav className="section-nav" aria-label={copy.subNav[tab.label as "cashFlow" | "netWorth"]}>
+              {subs.map(({ id, path, label }) => (
+                <Link key={id} className="section-link" href={`/${locale}${path}`} aria-current={marker(id, path)}>{copy.subNav[label]}</Link>
+              ))}
+            </nav>
+          )}
+        </header>
+        <PageEnter>{children}</PageEnter>
+      </div>
+    </Workspace>
   );
 }

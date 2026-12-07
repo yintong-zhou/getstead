@@ -105,6 +105,7 @@ export const profileCopy = {
       backup_bill: "The backup contains a paid utility bill whose payment doesn't match it.",
       backup_invalid: "The backup contains values getstead can't accept.",
       token_limit: "You already have 10 tokens. Revoke one first.",
+      api_disabled: "API access is off. Turn it on in Settings first.",
     } as Record<string, string>,
   },
   it: {
@@ -211,6 +212,7 @@ export const profileCopy = {
       backup_bill: "Il backup contiene una bolletta pagata il cui pagamento non corrisponde.",
       backup_invalid: "Il backup contiene valori che getstead non può accettare.",
       token_limit: "Hai già 10 token. Revocane uno prima.",
+      api_disabled: "L'accesso API è spento. Prima accendilo in Impostazioni.",
     } as Record<string, string>,
   },
 } satisfies Record<Locale, unknown>;

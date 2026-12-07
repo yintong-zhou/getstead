@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { MotionProvider } from "@/components/motion-provider";
-import { glassBootstrap, themeBootstrap } from "@/components/profile/appearance";
+import { glassBootstrap, sidebarBootstrap, themeBootstrap } from "@/components/profile/appearance";
 import { ThemeRestorer } from "@/components/profile/theme-restorer";
 import { appOrigin } from "@/server/auth/config";
 import { isLocale, locales } from "@/server/locale";
@@ -49,7 +49,7 @@ export default async function RootLayout({ children, params }: LocaleParams & { 
 
   return (
     <html lang={locale} className={plusJakarta.className} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: glassBootstrap }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: glassBootstrap }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /><script dangerouslySetInnerHTML={{ __html: sidebarBootstrap }} /></head>
       <body><ThemeRestorer locale={locale} /><MotionProvider>{children}</MotionProvider><Analytics /></body>
     </html>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useCappedList } from "../capped-list";
 import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { BillDto, Bills } from "@/server/property/bills";
 import { type Locale } from "@/server/locale";
@@ -142,12 +143,14 @@ export function PropertyBills({ locale, property, bills, totals, year, accounts,
   locale: Locale; property: PropertyRow; bills: BillDto[]; totals: Totals; year: number; accounts: AccountDto[]; today: string;
 }) {
   const copy = propertyCopy[locale];
+  const list = useCappedList(locale, bills);
   return <div className="property-block">
     <div className="label-row"><h4>{copy.billsTitle} · {year}</h4><InfoTip text={copy.billsHint} /></div>
     <BillFigures locale={locale} totals={totals} />
     {bills.length === 0 ? <p className="empty-inline">{copy.noBills}</p> : <ul className="rows">
-      {bills.map((bill) => <BillRow key={bill.id} locale={locale} property={property} bill={bill} accounts={accounts} today={today} />)}
+      {list.shown.map((bill) => <BillRow key={bill.id} locale={locale} property={property} bill={bill} accounts={accounts} today={today} />)}
     </ul>}
+    {list.toggle}
     <details className="property-details">
       <summary>{copy.addBill}<Icon name="chevron" size={18} /></summary>
       <BillForm locale={locale} property={property} today={today} />

@@ -170,7 +170,7 @@ test("a disabled account loses its sessions and pending challenges and cannot si
   assert.equal(pending.status, "mfa");
   const automation = newToken();
   await db().automationToken.create({ data: { userId: target.id, label: "Synthetic", tokenDigest: digestToken(automation)! } });
-  assert.equal(await authenticateToken(`Bearer gst_${automation}`), target.id);
+  assert.equal((await authenticateToken(`Bearer gst_${automation}`))?.userId, target.id);
 
   await setUserDisabled(actor.id, target.id, true);
   assert.equal(await readSession(token), null);

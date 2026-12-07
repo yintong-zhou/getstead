@@ -68,3 +68,40 @@ export function subscribeTheme(onChange: () => void) {
   window.addEventListener(themeEvent, onChange);
   return () => { window.removeEventListener("storage", onChange); window.removeEventListener(themeEvent, onChange); };
 }
+
+export const sidebarStorageKey = "getstead.sidebar";
+const sidebarEvent = "getstead:sidebar";
+
+/** Runs before first paint, so a compact sidebar never flashes wide. The workspace reads the same choice after hydration. */
+export const sidebarBootstrap = `try {
+  if (localStorage.getItem(${JSON.stringify(sidebarStorageKey)}) === "compact") document.documentElement.dataset.sidebar = "compact";
+} catch {}`;
+
+/** True when the desktop sidebar shows icons only. */
+export function readSidebarCompact() {
+  try {
+    return localStorage.getItem(sidebarStorageKey) === "compact";
+  } catch {
+    // Storage can be unavailable in restricted browser contexts.
+    return document.documentElement.dataset.sidebar === "compact";
+  }
+}
+
+/** Remembers the choice in this browser and tells every open workspace (the page still switches if storage is blocked). */
+export function saveSidebarCompact(compact: boolean) {
+  if (compact) document.documentElement.dataset.sidebar = "compact";
+  else delete document.documentElement.dataset.sidebar;
+  try {
+    if (compact) localStorage.setItem(sidebarStorageKey, "compact");
+    else localStorage.removeItem(sidebarStorageKey);
+  } catch {
+    // The choice then lasts only for this visit.
+  }
+  window.dispatchEvent(new Event(sidebarEvent));
+}
+
+export function subscribeSidebar(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(sidebarEvent, onChange);
+  return () => { window.removeEventListener("storage", onChange); window.removeEventListener(sidebarEvent, onChange); };
+}

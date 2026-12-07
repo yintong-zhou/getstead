@@ -1,5 +1,6 @@
 "use client";
 
+import { useCappedList } from "../capped-list";
 import { DateField } from "../date-field";
 import Link from "next/link";
 import { useId, type ComponentProps } from "react";
@@ -104,6 +105,7 @@ export function PropertyForm({ locale, accounts, property }: { locale: Locale; a
 export function Valuations({ locale, property, today }: { locale: Locale; property: PropertyRow; today: string }) {
   const copy = propertyCopy[locale];
   const action = usePropertyAction(locale);
+  const valuations = useCappedList(locale, property.valuations);
   const missingCurrentValue = property.noValuation && (!property.soldOn || property.soldOn > today);
   return <div className="property-block">
     <div className="label-row">
@@ -112,12 +114,13 @@ export function Valuations({ locale, property, today }: { locale: Locale; proper
     </div>
     {missingCurrentValue && property.valuations.length > 0 && <p className="empty-inline">{copy.noValuation}</p>}
     {property.valuations.length === 0 ? <p className="empty-inline">{copy.noValuations}</p> : <ul className="rows">
-      {property.valuations.map((row) => <li className="property-line" key={row.id}>
+      {valuations.shown.map((row) => <li className="property-line" key={row.id}>
         <span><time dateTime={row.asOf}>{row.asOf}</time> · <span className="amount">{euros(row.valueCents, locale)}</span></span>
         <button className="button button-quiet" type="button" disabled={action.pending}
           onClick={() => action.run(() => propertyCall("DELETE", `/valuations/${row.id}`), copy.valuationRemoved)}>{copy.remove}</button>
       </li>)}
     </ul>}
+    {valuations.toggle}
     <form onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;

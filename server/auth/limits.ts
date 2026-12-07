@@ -6,6 +6,17 @@ import { db } from "./database.ts";
 const LIMITS = { password: 5, reauth: 5, mfa: 5, waitlist: 5, logo: 20, automove: 10, autocat: 30 } as const;
 export type LimitPhase = keyof typeof LIMITS;
 
+export const limitOf = (phase: LimitPhase) => LIMITS[phase];
+
+/** Attempts used in the current window and when it resets; zero when no window is open. Read-only. */
+export async function attemptsUsed(phase: LimitPhase, value: string, now = new Date()) {
+  const row = await db().authLimit.findUnique({
+    where: { phase_subjectDigest: { phase, subjectDigest: digestRateLimitSubject(encryptionKey(), value) } },
+    select: { attempts: true, windowUntil: true },
+  });
+  return row && row.windowUntil > now ? { used: row.attempts, resetsAt: row.windowUntil.toISOString() } : { used: 0, resetsAt: null };
+}
+
 export async function reserveAttempt(phase: LimitPhase, value: string) {
   const subject = digestRateLimitSubject(encryptionKey(), value);
   const reserved = await db().$executeRaw`

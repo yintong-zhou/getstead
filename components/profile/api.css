@@ -1,0 +1,160 @@
+/* API page (app/[locale]/profile/settings/api) and the API switch in Settings. */
+
+/* Switch: the label and the track on one full-width row, like the cash reporting toggle. */
+.button.archived-filter.api-switch {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-width: 0; min-height: 44px; margin-top: 12px; padding: 0;
+  border: 0; background: transparent; box-shadow: none; backdrop-filter: none;
+  color: var(--ink); white-space: normal; text-align: start;
+}
+.profile-card .automation-links { margin-top: 12px; }
+
+.api-page { display: grid; gap: 16px; }
+.api-columns { display: grid; gap: 16px; align-items: start; }
+.api-side { display: grid; gap: 16px; }
+@media (min-width: 1024px) {
+  .api-columns { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+}
+
+/* Overview: the one loud surface. Chart colors are retuned for the dark hero. */
+.api-hero {
+  --api-ok: #d0dcff;
+  --chart-label: #d0dcff;
+  --chart-grid: #ffffff1f;
+  --chart-crosshair: #ffffff59;
+  gap: 16px;
+}
+.api-hero-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.api-status { display: flex; align-items: center; gap: 8px; }
+.api-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--positive); box-shadow: 0 0 0 3px #4ade8033; }
+.api-hero .hero-amount { font-size: 40px; line-height: 44px; }
+.api-hero .trend-ranges button { color: #d0dcff; }
+.api-hero .trend-ranges button[aria-pressed="true"] { background: #ffffff1f; color: white; }
+.api-hero .trend-ranges button:hover:not([aria-pressed="true"]) { color: white; }
+.api-hero .trend-ranges button:focus-visible { outline-color: white; }
+
+.api-figures {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px;
+  margin: 0; padding-block: 12px; border-block: 1px solid #ffffff1f;
+}
+@media (min-width: 720px) { .api-figures { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.api-figures > div { display: flex; flex-direction: column-reverse; gap: 2px; min-width: 0; }
+.api-figures dt { color: #d0dcff; font-size: 12px; line-height: 16px; }
+.api-figures dd { margin: 0; font-size: 20px; font-weight: 800; line-height: 26px; }
+.api-hero-chart { width: 100%; }
+.api-hero-chart .api-bars { height: 140px; }
+@media (min-width: 720px) { .api-hero-chart .api-bars { height: 200px; } }
+
+/* Outcomes */
+.api-outcomes-body { display: grid; gap: 12px; align-items: center; }
+@media (min-width: 520px) and (max-width: 1023px) { .api-outcomes-body { grid-template-columns: auto minmax(0, 1fr); } }
+.api-outcomes .allocation-donut { margin-block: 8px 0; }
+.api-legend { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.api-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 32px; }
+.api-legend li + li { border-top: 1px solid var(--glass-hairline); }
+.api-legend-swatch { width: 10px; height: 10px; border-radius: 3px; }
+
+.api-connection .copy-value-button { min-height: 44px; min-width: 88px; justify-content: center; }
+.api-guide-link { display: inline-block; margin-top: 12px; }
+
+/* Tokens */
+.api-panel { margin-top: 12px; padding: 16px; border-radius: 16px; background: var(--glass-recessed); box-shadow: inset 0 0 0 1px var(--glass-hairline); }
+.api-panel .copy-value { background: var(--surface); }
+.api-panel .copy-value-button { min-height: 44px; min-width: 88px; justify-content: center; }
+.api-panel .profile-languages { margin-top: 12px; }
+.api-empty { margin-top: 12px; }
+.api-token-list { position: relative; display: grid; margin: 12px 0 0; padding: 0; list-style: none; }
+.api-token { display: grid; gap: 10px; padding-block: 14px; background: transparent; }
+.api-token + .api-token { border-top: 1px solid var(--glass-hairline); }
+.api-token-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.api-token-head strong { font-size: 15px; overflow-wrap: anywhere; }
+.api-token-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; color: var(--muted); font-size: 12px; line-height: 16px; }
+.api-token[data-status="suspended"] .api-quotas,
+.api-token[data-status="expired"] .api-quotas { opacity: .55; }
+.api-token-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.api-token-actions .button { min-height: 44px; }
+.button.api-danger { color: var(--negative-ink); }
+
+.api-quotas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
+.api-quota { display: grid; gap: 4px; min-width: 0; }
+.api-quota-text { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; line-height: 16px; }
+.api-quota-track { height: 6px; overflow: hidden; border-radius: 3px; background: var(--surface-alt); }
+.api-quota-fill { display: block; height: 100%; border-radius: inherit; background: var(--brand-fill); transform-origin: left center; }
+.api-quota-fill[data-full] { background: var(--warning); }
+.api-quota-note { color: var(--faint); font-size: 12px; line-height: 16px; }
+
+/* Request log */
+.api-log .card-head { justify-content: space-between; }
+.api-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); }
+.api-filters-submit { align-self: end; }
+.api-filters-submit .button { width: 100%; min-height: 44px; }
+.api-log-scroll { overflow-x: auto; margin-top: 12px; border: 1px solid var(--glass-hairline); border-radius: 12px; }
+.api-log-scroll:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.api-log-table { width: 100%; min-width: 58rem; border-collapse: collapse; font-size: 13px; }
+.api-log-table th, .api-log-table td { padding: 10px 12px; text-align: start; vertical-align: middle; }
+.api-log-table th { background: var(--glass-recessed); color: var(--ink); font-weight: 700; white-space: nowrap; }
+.api-log-table td { border-top: 1px solid var(--glass-hairline); color: var(--muted); }
+.api-log-table td:first-child, .api-log-table .api-request, .api-log-table .api-token-cell { white-space: nowrap; }
+.api-log-table td:nth-child(2) { color: var(--ink); font-weight: 600; }
+.api-log-table .api-num { text-align: end; white-space: nowrap; }
+.api-log-table .badge { display: inline-block; margin-inline-end: 6px; }
+.api-method { color: var(--ink); font-size: 11px; font-weight: 800; }
+.api-code { white-space: nowrap; }
+.api-movement { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink); }
+.api-movement-text { min-width: 0; max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.api-movement[data-voided] .api-movement-text,
+.api-movement[data-voided] .amount { color: var(--muted); text-decoration: line-through; }
+.button.api-undo { min-height: 36px; padding-inline: 12px; }
+
+/* Phones: each request becomes a small card (outcome and time, then when, token and request, then the movement). */
+@media (max-width: 719px) {
+  .api-log-scroll { overflow: visible; border: 0; border-radius: 0; }
+  .api-log-table { min-width: 0; }
+  .api-log-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .api-log-table tbody { display: block; }
+  .api-log-table tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding-block: 12px;
+    grid-template-areas: "outcome time" "when when" "token request" "movement movement";
+  }
+  .api-log-table tr + tr { border-top: 1px solid var(--glass-hairline); }
+  .api-log-table td { display: block; padding: 0; border: 0; }
+  .api-log-table .api-outcome { grid-area: outcome; }
+  .api-log-table .api-num { grid-area: time; }
+  .api-log-table .api-when { grid-area: when; font-size: 12px; }
+  .api-log-table .api-token-cell { grid-area: token; }
+  .api-log-table .api-request { grid-area: request; text-align: end; }
+  .api-log-table .api-movement-cell { grid-area: movement; }
+  .api-log-table .api-movement-cell[data-empty] { display: none; }
+  .api-movement-text { max-width: 100%; }
+}
+
+.badge-red { background: color-mix(in srgb, var(--negative-soft) 60%, transparent); color: var(--negative-ink); }
+
+/* Main column of the API page: tokens, then the latest requests. */
+.api-main { display: grid; gap: 16px; min-width: 0; }
+
+/* Latest requests: a fixed five rows, the full log is its own page. */
+.api-recent .card-head { justify-content: space-between; }
+.api-recent-list { display: grid; margin: 12px 0 8px; padding: 0; list-style: none; }
+.api-recent-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 56px; padding-block: 8px; }
+.api-recent-list li + li { border-top: 1px solid var(--glass-hairline); }
+.api-recent-what { display: grid; min-width: 0; }
+.api-recent-what strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.api-recent-what span { color: var(--muted); font-size: 12px; line-height: 16px; }
+.api-recent-ms { color: var(--muted); font-size: 12px; }
+
+/* Outcome legend rows open the filtered log. */
+.api-legend li { display: block; }
+.api-legend a {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 40px; margin-inline: -8px; padding-inline: 8px; border-radius: 8px; color: var(--ink);
+}
+@media (hover: hover) { .api-legend a:hover { background: var(--brand-soft); } }
+.api-legend a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+
+/* Request log page */
+.api-log-page { display: grid; gap: 16px; }
+.api-log-filters .filters { margin-block: 12px 4px; }
+.api-search { grid-column: 1 / -1; }
+.api-log .card-head { align-items: flex-start; }
+.api-log .card-head .profile-hint { margin-top: 2px; }

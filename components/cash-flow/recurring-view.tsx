@@ -1,5 +1,6 @@
 "use client";
 
+import { useCappedList } from "../capped-list";
 import { DateField } from "../date-field";
 import { useId, useState, type FormEvent } from "react";
 import type { AccountDto, CategoryDto } from "@/server/cash-flow/catalog";
@@ -169,6 +170,8 @@ export function RecurringView(props: Props) {
   const active = templates.filter((template) => !template.archived);
   const archived = templates.filter((template) => template.archived);
   const skipped = props.skipped.filter((item) => !byId.get(item.templateId)?.archived);
+  const dueList = useCappedList(locale, due, 8);
+  const activeList = useCappedList(locale, active, 8);
 
   const renderTemplate = (template: TemplateDto) => {
     const nextDue = nextFor.get(template.id);
@@ -206,12 +209,13 @@ export function RecurringView(props: Props) {
         <h2 id="due-title">{copy.dueSection}</h2>
         {due.length === 0 ? <p className="empty-inline">{copy.dueEmpty}</p> : (
           <ul className="rows movement-list">
-            {due.map((item) => {
+            {dueList.shown.map((item) => {
               const template = byId.get(item.templateId);
               return template && <DueRow key={`${item.templateId}-${item.dueDate}`} locale={locale} template={template} dueDate={item.dueDate} today={today} />;
             })}
           </ul>
         )}
+        {dueList.toggle}
         {skipped.length > 0 && (
           <details className="limit-details">
             <summary>{copy.skippedSection} ({skipped.length})</summary>
@@ -245,7 +249,8 @@ export function RecurringView(props: Props) {
           )}
         </header>
         {adding && <NewTemplate locale={locale} today={today} accounts={accounts} categories={props.categories} onDone={() => setAdding(false)} />}
-        {active.length === 0 ? <p className="empty-inline">{copy.templatesEmpty}</p> : <ul className="rows">{active.map(renderTemplate)}</ul>}
+        {active.length === 0 ? <p className="empty-inline">{copy.templatesEmpty}</p> : <ul className="rows">{activeList.shown.map(renderTemplate)}</ul>}
+        {activeList.toggle}
         <label className="recurring-archive-filter">
           <input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.currentTarget.checked)} />
           {copy.showArchivedRecurring}

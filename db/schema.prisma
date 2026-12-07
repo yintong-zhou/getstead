@@ -26,11 +26,14 @@ model User {
   excludeCash  Boolean          @default(false) @map("exclude_cash")
   /// Totals, budgets and trends spread prepaid expenses over their months (accrual) instead of the payment day (cash).
   accrualBasis Boolean          @default(false) @map("accrual_basis")
+  /// Automation API switch (tokens, Shortcuts). Off: every token is refused.
+  apiEnabled   Boolean          @default(false) @map("api_enabled")
   events       EventLog[]       @relation("EventSubject")
   actions      EventLog[]       @relation("EventActor")
   challenges   LoginChallenge[]
   sessions     Session[]
   automationTokens AutomationToken[]
+  automationRequests AutomationRequest[]
   accounts     Account[]
   categories   Category[]
   transfers    Transfer[]
@@ -120,10 +123,35 @@ model AutomationToken {
   lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(3)
   /// Chosen at creation; null: the token never expires.
   expiresAt   DateTime? @map("expires_at") @db.Timestamptz(3)
+  /// Set while the owner has paused the token; a suspended token is refused.
+  suspendedAt DateTime? @map("suspended_at") @db.Timestamptz(3)
   user        User      @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId])
   @@map("stead_automation_tokens")
+}
+
+/// One automation request by a known token, for the owner's API dashboard. Codes and ids only: never
+/// amounts, descriptions, payloads or IPs. No relation on tokenId or movementId, so revoking a token
+/// never fails on its history. Rows older than 30 days are pruned.
+model AutomationRequest {
+  id         String   @id @default(uuid()) @map("request_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  tokenId    String   @map("token_id") @db.Uuid
+  tokenLabel String   @map("token_label") @db.VarChar(40)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  method     String   @db.VarChar(8)
+  route      String   @db.VarChar(64)
+  status     Int      @db.SmallInt
+  code       String?  @db.VarChar(64)
+  durationMs Int      @map("duration_ms")
+  movementId String?  @map("movement_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([userId, tokenId, createdAt])
+  @@index([createdAt])
+  @@map("stead_automation_requests")
 }
 
 // Public waitlist. Not user data: no userId. The runtime role may INSERT only; the owner reads it

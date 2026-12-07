@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { Locale } from "@/server/locale";
-import type { TokenDto } from "@/server/automation/tokens";
 import { AutomationSettings } from "./automation-settings";
 import { BackupSettings } from "./backup-settings";
 import { CashReportingSettings } from "./cash-reporting-settings";
@@ -8,8 +7,8 @@ import { profileCopy } from "./copy";
 import { GlassSettings } from "./glass-settings";
 import { ThemeSettings } from "./theme-settings";
 
-export function SettingsView({ locale, admin, excludeCash, tokens }: {
-  locale: Locale; admin: boolean; excludeCash: boolean; tokens: TokenDto[];
+export function SettingsView({ locale, admin, excludeCash, api }: {
+  locale: Locale; admin: boolean; excludeCash: boolean; api: { enabled: boolean; activeTokens: number };
 }) {
   const copy = profileCopy[locale];
   return <div className="profile-grid">
@@ -24,7 +23,7 @@ export function SettingsView({ locale, admin, excludeCash, tokens }: {
     </section>
     {!admin && <>
       <CashReportingSettings locale={locale} excludeCash={excludeCash} />
-      <AutomationSettings locale={locale} tokens={tokens} />
+      <AutomationSettings locale={locale} enabled={api.enabled} activeTokens={api.activeTokens} />
       <BackupSettings locale={locale} />
     </>}
   </div>;
