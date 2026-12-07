@@ -5,13 +5,22 @@ import type { TrendPoint } from "../trend.ts";
 
 export type Check = { accountId: string; asOf: IsoDate; balanceCents: number };
 export type Movement = { accountId: string; bookingDate: IsoDate; amountCents: number; voidedAt?: Date | null };
-type Account = { id: string };
+type Account = { id: string; settlementAccountId?: string | null };
 export type Investments = { instruments: readonly Instrument[]; transactions: readonly Transaction[]; quotes: readonly Quote[] };
 const emptyInvestments: Investments = { instruments: [], transactions: [], quotes: [] };
 export type Properties = { properties: readonly Property[]; valuations: readonly Valuation[] };
 const emptyProperties: Properties = { properties: [], valuations: [] };
 const holdingCents = (investments: Investments, date: IsoDate) => holdingsValue(investments.instruments, investments.transactions, investments.quotes, date)
   .reduce((sum, row) => sum + BigInt(row.valueCents), 0n);
+
+/**
+ * Cash effects of investment transactions, moved to the account that settles them: a brokerage account can name
+ * the cash account its purchases are paid from (Trade Republic: securities in Wealth, cash in Cash).
+ */
+function settledEffects(accounts: readonly Account[], transactions: readonly Transaction[]) {
+  const settles = new Map(accounts.flatMap((account) => account.settlementAccountId ? [[account.id, account.settlementAccountId] as const] : []));
+  return cashEffects(transactions).map((effect) => ({ ...effect, accountId: settles.get(effect.accountId) ?? effect.accountId }));
+}
 
 /** Inputs belong to one account. A check includes every movement on its own calendar date. */
 export function balanceAt(checks: readonly Check[], movements: readonly Movement[], date: IsoDate, effects: readonly Movement[] = []): number {
@@ -25,7 +34,7 @@ export function balanceAt(checks: readonly Check[], movements: readonly Movement
 }
 
 export function netWorthAt(accounts: readonly Account[], checks: readonly Check[], movements: readonly Movement[], date: IsoDate, investments: Investments = emptyInvestments, realEstate: Properties = emptyProperties) {
-  const effects = cashEffects(investments.transactions);
+  const effects = settledEffects(accounts, investments.transactions);
   const perAccount = accounts.map(({ id }) => ({
     accountId: id,
     balanceCents: balanceAt(checks.filter((check) => check.accountId === id), movements.filter((movement) => movement.accountId === id), date, effects.filter((row) => row.accountId === id)),
@@ -63,7 +72,7 @@ export function seriesAt(accounts: readonly Account[], checks: readonly Check[],
     latest: undefined as Check | undefined, balance: 0n,
   }]));
   for (const check of checks) grouped.get(check.accountId)?.checks.push(check);
-  for (const movement of [...movements, ...cashEffects(investments.transactions)]) {
+  for (const movement of [...movements, ...settledEffects(accounts, investments.transactions)]) {
     if (!movement.voidedAt) grouped.get(movement.accountId)?.movements.push(movement);
   }
   for (const group of grouped.values()) {

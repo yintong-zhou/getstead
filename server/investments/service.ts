@@ -327,6 +327,36 @@ export async function updateTransaction(userId: string, id: string, input: Recor
   });
 }
 
+/**
+ * Deletes a voided transaction for good. A voided row is already out of every holding, cash balance and tax figure,
+ * so nothing recalculates; the history is audited again anyway. A live transaction is refused: void it first.
+ */
+export async function deleteTransaction(userId: string, id: string) {
+  return write(userId, async (client) => {
+    const old = await client.investmentTransaction.findFirst({ where: { userId, id } });
+    if (!old) throw notFound();
+    if (!old.voidedAt) throw conflict("not_voided");
+    await client.investmentTransaction.delete({ where: { userId_id: { userId, id } } });
+    await audit(client, userId, [old.instrumentId]);
+  });
+}
+
+/** How many voided transactions `purgeVoidedTransactions` would delete. */
+export function countVoidedTransactions(userId: string) {
+  return db().investmentTransaction.count({ where: { userId, voidedAt: { not: null } } });
+}
+
+/** Deletes every voided transaction of the user. Under the user lock, so a restore cannot interleave. */
+export async function purgeVoidedTransactions(userId: string) {
+  return write(userId, async (client) => {
+    const where = { userId, voidedAt: { not: null } };
+    const touched = await client.investmentTransaction.findMany({ where, select: { instrumentId: true }, distinct: ["instrumentId"] });
+    const { count } = await client.investmentTransaction.deleteMany({ where });
+    await audit(client, userId, touched.map((row) => row.instrumentId));
+    return { deleted: count };
+  });
+}
+
 export async function listQuotes(userId: string) {
   return (await db().priceQuote.findMany({ where: { userId }, orderBy: [{ asOf: "desc" }, { id: "desc" }] })).map(quoteDto);
 }

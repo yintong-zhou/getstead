@@ -14,7 +14,7 @@ import { createAccount, updateAccount } from "../cash-flow/catalog.ts";
 import { encryptText, movementContext } from "../cash-flow/text-crypto.ts";
 import { getNetWorth, recordCheck } from "../net-worth/service.ts";
 import { searchMarket } from "./market-data.ts";
-import { createInstrument, deleteInstrument, updateInstrument, listInstruments, createTransaction, updateTransaction, listTransactions, listTransactionsPage, listQuotes, recordQuote, deleteQuote, getPortfolio, refreshMarketQuotes, linkInstrumentMarket, setupInstrument } from "./service.ts";
+import { countVoidedTransactions, createInstrument, deleteInstrument, deleteTransaction, purgeVoidedTransactions, updateInstrument, listInstruments, createTransaction, updateTransaction, listTransactions, listTransactionsPage, listQuotes, recordQuote, deleteQuote, getPortfolio, refreshMarketQuotes, linkInstrumentMarket, setupInstrument } from "./service.ts";
 
 let admin: PrismaClient;
 before(() => {
@@ -189,6 +189,59 @@ test("investment cash plus holdings preserves net worth and void removes both ef
   assert.equal((await getNetWorth(userId)).netCents, 40_000);
   await updateTransaction(userId, transaction.id, { voided: false });
   assert.equal((await getNetWorth(userId)).netCents, 100_000);
+});
+
+test("voided transactions are deleted for good, one by one or all together; live ones and other users' rows stay", async () => {
+  const [a, b] = [await fixture(), await fixture()];
+  await recordCheck(a.userId, { accountId: a.account.id, asOf: "2026-11-01", balanceCents: 100_000 });
+  const [one, two, live] = [
+    await createTransaction(a.userId, buy(a.account.id, a.instrument.id, { quantity: "1", amountCents: 6_000 })),
+    await createTransaction(a.userId, buy(a.account.id, a.instrument.id, { quantity: "2", amountCents: 12_000, tradeDate: "2026-11-03" })),
+    await createTransaction(a.userId, buy(a.account.id, a.instrument.id, { quantity: "3", amountCents: 18_000, tradeDate: "2026-11-04" })),
+  ];
+  const other = await createTransaction(b.userId, buy(b.account.id, b.instrument.id));
+  await updateTransaction(b.userId, other.id, { voided: true });
+  const today = new Date("2026-11-20T12:00:00Z");
+
+  await rejects(deleteTransaction(a.userId, live.id), 409, "not_voided");
+  await updateTransaction(a.userId, one.id, { voided: true });
+  await updateTransaction(a.userId, two.id, { voided: true });
+  assert.equal(await countVoidedTransactions(a.userId), 2);
+  const before = await getNetWorth(a.userId, today);
+
+  await rejects(deleteTransaction(b.userId, one.id), 404);
+  assert.equal(await countVoidedTransactions(a.userId), 2, "another user cannot delete it");
+  await deleteTransaction(a.userId, one.id);
+  await rejects(deleteTransaction(a.userId, one.id), 404);
+  assert.deepEqual((await listTransactions(a.userId)).map((row) => row.id).sort(), [live.id, two.id].sort());
+  assert.deepEqual(await purgeVoidedTransactions(a.userId), { deleted: 1 });
+  assert.deepEqual(await purgeVoidedTransactions(a.userId), { deleted: 0 });
+  assert.deepEqual((await listTransactions(a.userId)).map((row) => row.id), [live.id], "the live transaction stays");
+  assert.equal((await getNetWorth(a.userId, today)).netCents, before.netCents, "a voided row was already out of every figure");
+  assert.equal((await listTransactions(b.userId))[0]?.voided, true, "another user's voided transaction stays");
+});
+
+test("a settlement account pays for purchases and receives income: net worth is unchanged, the cash moves", async () => {
+  const { userId, account, instrument } = await fixture();
+  const bank = await createAccount(userId, { name: "Synthetic bank", type: "SAVINGS" });
+  await recordCheck(userId, { accountId: bank.id, asOf: "2026-11-01", balanceCents: 100_000 });
+  await createTransaction(userId, buy(account.id, instrument.id, { quantity: "10", amountCents: 60_000, feesCents: 100 }));
+  await createTransaction(userId, { accountId: account.id, instrumentId: instrument.id, type: "DIVIDEND", tradeDate: "2026-11-10", amountCents: 1_000, feesCents: 0, taxWithheldCents: 260 });
+  const today = new Date("2026-11-20T12:00:00Z");
+  const cash = (worth: Awaited<ReturnType<typeof getNetWorth>>, id: string) => worth.perAccount.find((row) => row.id === id)!;
+
+  const own = await getNetWorth(userId, today);
+  assert.deepEqual([cash(own, account.id).balanceCents, cash(own, bank.id).balanceCents], [-59_360, 100_000]);
+  await updateAccount(userId, account.id, { settlementAccountId: bank.id });
+  const settled = await getNetWorth(userId, today);
+  assert.deepEqual([cash(settled, account.id).balanceCents, cash(settled, bank.id).balanceCents], [0, 40_640]);
+  assert.equal(cash(settled, account.id).settlementAccountId, bank.id);
+  assert.equal(cash(settled, account.id).holdingsCents, cash(own, account.id).holdingsCents, "the securities stay on the broker");
+  assert.equal(settled.netCents, own.netCents, "the same money, booked where it really moved");
+  assert.equal(settled.series.at(-1)?.netCents, settled.netCents);
+  // Back to its own cash: the effects return to the broker.
+  await updateAccount(userId, account.id, { settlementAccountId: null });
+  assert.equal(cash(await getNetWorth(userId, today), account.id).balanceCents, -59_360);
 });
 
 test("concurrent sells replay under locks: only one sell of six from ten succeeds", async () => {

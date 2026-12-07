@@ -161,7 +161,7 @@ test("a backup restores every table into a new account and exports back identica
   assert.equal(restored.bills[0].status, "PAID");
   assert.equal((await db().movement.findUniqueOrThrow({ where: { id: restored.bills[0].payment!.movementId } })).userId, target);
   assert.equal((await getOverview(target, now)).properties[0].address, "Via Sintetica 1, 20100 Milano");
-  assert.equal(first.version, 5);
+  assert.equal(first.version, 6);
   assert.deepEqual(first.data.movements.find((row) => row.spreadMonths !== null)?.spreadClosedOn, "2026-12-01", "a spread round-trips");
 });
 

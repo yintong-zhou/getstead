@@ -11,7 +11,7 @@ import { type Locale } from "@/server/locale";
 import { call, errorText } from "../cash-flow/api";
 import { cashFlowCopy } from "../cash-flow/copy";
 import { movementsCopy } from "../cash-flow/movements-copy";
-import { NoticeLine, useAction } from "../cash-flow/use-action";
+import { NoticeLine, useAction, type Notice } from "../cash-flow/use-action";
 import { amountInputProps } from "../amount-input";
 import { useConfirm } from "../confirm-dialog";
 import { editableEuros } from "../money";
@@ -147,11 +147,12 @@ function TransactionForm({ locale, today, accounts, instruments, transaction, on
   </form>;
 }
 
-function TransactionRow({ row, ...props }: TransactionProps & { row: TransactionDto }) {
+function TransactionRow({ row, onDeleted, ...props }: TransactionProps & { row: TransactionDto; onDeleted?: (notice: NonNullable<Notice>) => void }) {
   const { locale, accounts, instruments } = props;
   const copy = investmentsCopy[locale];
   const shared = cashFlowCopy[locale];
   const action = useInvestmentAction(locale);
+  const { confirm, dialog } = useConfirm(shared.cancel);
   const [editing, setEditing] = useState(false);
   const editButton = useRef<HTMLButtonElement>(null);
   const account = accounts.find((item) => item.id === row.accountId);
@@ -172,13 +173,21 @@ function TransactionRow({ row, ...props }: TransactionProps & { row: Transaction
           aria-label={`${editing ? shared.cancel : shared.edit} · ${label} · ${row.tradeDate} · #${row.ordinal}`}
           onClick={() => setEditing(!editing)}>{editing ? shared.cancel : shared.edit}</button>
         <button type="button" className="button button-quiet" disabled={action.pending || (row.voided && archived)}
-          aria-label={`${row.voided ? shared.restore : shared.delete} · ${label} · ${row.tradeDate} · #${row.ordinal}`}
+          aria-label={`${row.voided ? shared.restore : shared.void} · ${label} · ${row.tradeDate} · #${row.ordinal}`}
           onClick={() => action.run(() => investmentCall("PATCH", `/transactions/${row.id}`, { voided: !row.voided }),
-            row.voided ? copy.transactionRestored : copy.transactionVoided)}>{row.voided ? shared.restore : shared.delete}</button>
+            row.voided ? copy.transactionRestored : copy.transactionVoided)}>{row.voided ? shared.restore : shared.void}</button>
+        {row.voided && <button type="button" className="button button-quiet" disabled={action.pending}
+          aria-label={`${copy.deleteVoided} · ${label} · ${row.tradeDate} · #${row.ordinal}`}
+          onClick={async () => {
+            if (!await confirm(copy.confirmDeleteVoided, shared.delete, true)) return;
+            const result = await action.run(() => investmentCall("DELETE", `/transactions/${row.id}`), onDeleted ? undefined : copy.transactionDeleted);
+            if (result && onDeleted) onDeleted({ kind: "ok", text: copy.transactionDeleted });
+          }}>{copy.deleteVoided}</button>}
       </div>
     </div>
     {archived && <p className="hint">{copy.archivedParent}</p>}
     <NoticeLine notice={action.notice} />
+    {dialog}
     <div id={details} hidden={!editing}>
       {/* key: remount when the server reassigns the ordinal, or the uncontrolled input keeps the stale value */}
       {editing && <TransactionForm key={row.ordinal} {...props} transaction={row} onSaved={() => {
@@ -190,14 +199,15 @@ function TransactionRow({ row, ...props }: TransactionProps & { row: Transaction
   </li>;
 }
 
-type TransactionListProps = TransactionProps & { transactions: TransactionDto[] };
+type TransactionListProps = TransactionProps & { transactions: TransactionDto[]; onDeleted?: (notice: NonNullable<Notice>) => void };
 
 export function TransactionList({ transactions, ...props }: TransactionListProps) {
   return <ul className="rows">{transactions.map((row) => <TransactionRow key={row.id} row={row} {...props} />)}</ul>;
 }
 
-export function Transactions({ transactions, ...props }: TransactionListProps) {
+export function Transactions({ transactions, ...props }: Omit<TransactionListProps, "onDeleted">) {
   const { accounts, instruments, locale } = props;
+  const [deleted, setDeleted] = useState<Notice>(null);
   const copy = investmentsCopy[locale];
   const shared = cashFlowCopy[locale];
   const preview = movementsCopy[locale];
@@ -219,7 +229,8 @@ export function Transactions({ transactions, ...props }: TransactionListProps) {
         {transactions.length > 0 && <Link className="text-link" href={transactionHistoryHref(locale)}>{copy.viewAllTransactions}</Link>}
       </div>
       {transactions.length === 0 && <p className="empty-inline">{copy.noTransactions}</p>}
-      {transactions.length > 0 && <TransactionList transactions={transactions.slice(0, visibleCount)} {...props} />}
+      {transactions.length > 0 && <TransactionList transactions={transactions.slice(0, visibleCount)} {...props} onDeleted={setDeleted} />}
+      <NoticeLine notice={deleted} />
       {transactions.length > 3 && <button type="button" className="button button-quiet"
         onClick={() => setVisibleCount(visibleCount === 3 ? 5 : 3)}>{visibleCount === 3 ? preview.previewFive : preview.previewThree}</button>}
     </section>

@@ -211,3 +211,29 @@ test("a savings account is its own group, not pure cash, and an overdrawn one is
   assert.equal(split.liquidityCents, 200);
   assert.equal(split.investmentsCents + split.pensionCents, 0);
 });
+
+test("a settlement account takes the cash effects of its investment account, now and in the series, without changing the total", () => {
+  const transactions: Transaction[] = [
+    { id: "b", accountId: "broker", instrumentId: "etf", type: "BUY", tradeDate: "2026-11-05", ordinal: 1, quantity: "2", amountCents: 60_000n, feesCents: 100n, taxWithheldCents: 0n },
+    { id: "d", accountId: "broker", instrumentId: "etf", type: "DIVIDEND", tradeDate: "2026-11-10", ordinal: 1, quantity: null, amountCents: 1_000n, feesCents: 0n, taxWithheldCents: 260n },
+  ];
+  const investments = { instruments: [{ id: "etf", name: "Synthetic ETF", kind: "ETF" as const }], transactions, quotes: [{ instrumentId: "etf", asOf: "2026-11-05", unitPrice: "300" }] };
+  const checks = [{ accountId: "cash", asOf: "2026-11-01", balanceCents: 100_000 }];
+  const today = "2026-11-20";
+  const own = [{ id: "broker" }, { id: "cash" }];
+  const settled = [{ id: "broker", settlementAccountId: "cash" }, { id: "cash" }];
+
+  const before = netWorthAt(own, checks, [], today, investments);
+  const after = netWorthAt(settled, checks, [], today, investments);
+  const balance = (result: typeof after, id: string) => result.perAccount.find((row) => row.accountId === id)!.balanceCents;
+  // Own cash: the broker goes negative while the bank account keeps its check. Settled: the bank account pays and receives.
+  assert.deepEqual([balance(before, "broker"), balance(before, "cash")], [-59_360, 100_000]);
+  assert.deepEqual([balance(after, "broker"), balance(after, "cash")], [0, 40_640]);
+  assert.equal(after.netCents, before.netCents, "the same money, booked where it really moved");
+  assert.equal(after.holdingsCents, before.holdingsCents);
+  const series = monthlySeries(settled, checks, [], today, investments);
+  assert.equal(series.at(-1)?.netCents, after.netCents, "the series follows the same rule");
+  // A check on the settlement account still wins over the effects before its date.
+  const rechecked = netWorthAt(settled, [{ accountId: "cash", asOf: "2026-11-07", balanceCents: 40_000 }], [], today, investments);
+  assert.equal(balance(rechecked, "cash"), 40_740);
+});

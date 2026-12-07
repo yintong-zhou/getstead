@@ -115,6 +115,32 @@ function TypeForm({ locale, account, action, onDone }: {
   );
 }
 
+/** Picks the cash account an investment account settles in; "own cash" clears it. */
+function SettlementForm({ locale, account, cashAccounts, action, onDone }: {
+  locale: Locale; account: AccountDto; cashAccounts: AccountDto[]; action: ReturnType<typeof useAction>; onDone: () => void;
+}) {
+  const copy = cashFlowCopy[locale];
+  const [value, setValue] = useState(account.settlementAccountId ?? "");
+  const id = useId();
+  return (
+    <form
+      className="inline-form"
+      aria-label={`${copy.changeSettlement}: ${account.name}`}
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (value === (account.settlementAccountId ?? "")) return onDone();
+        if (await action.run(() => call("PATCH", `/accounts/${account.id}`, { settlementAccountId: value || null }), copy.settlementSaved)) onDone();
+      }}
+    >
+      <label className="visually-hidden" htmlFor={id}>{copy.settlementAccount}</label>
+      <Select id={id} value={value} onChange={setValue}
+        options={[{ value: "", label: copy.ownCash }, ...cashAccounts.map((item) => ({ value: item.id, label: item.name }))]} />
+      <button className="button" type="submit" disabled={action.pending}>{copy.save}</button>
+      <button className="button button-quiet" type="button" onClick={onDone}>{copy.cancel}</button>
+    </form>
+  );
+}
+
 /** Sets the account's bank or broker; an empty value goes back to recognising it from the name. */
 function InstitutionForm({ locale, account, action, onDone }: {
   locale: Locale; account: AccountDto; action: ReturnType<typeof useAction>; onDone: () => void;
@@ -140,16 +166,22 @@ function InstitutionForm({ locale, account, action, onDone }: {
   );
 }
 
-function AccountRow({ locale, account, lookup, action, balance }: {
+function AccountRow({ locale, account, lookup, action, balance, accounts }: {
   locale: Locale; account: AccountDto; lookup?: "pending" | "failed"; action: ReturnType<typeof useAction>; balance?: Balance;
+  /** Every account: the settlement picker lists the active cash ones, and the row names the one it settles in. */
+  accounts: AccountDto[];
 }) {
   const copy = cashFlowCopy[locale];
   const [logoOpen, setLogoOpen] = useState<boolean>();
   const [typeOpen, setTypeOpen] = useState(false);
   const [institutionOpen, setInstitutionOpen] = useState(false);
+  const [settlementOpen, setSettlementOpen] = useState(false);
+  const investment = account.type === "BROKERAGE" || account.type === "CRYPTO";
+  const cashAccounts = accounts.filter((item) => !item.archived && ["CHECKING", "SAVINGS", "CASH"].includes(item.type));
+  const settlesIn = accounts.find((item) => item.id === account.settlementAccountId);
   const holdings = balance?.holdingsCents ?? 0;
-  const meta = copy.accountTypes[account.type] + (balance && holdings
-    ? ` · ${copy.cashLine} ${formatEuros(balance.balanceCents, locale)} · ${copy.securitiesLine} ${formatEuros(holdings, locale)}`
+  const meta = copy.accountTypes[account.type] + (settlesIn ? ` · ${copy.settlesIn(settlesIn.name)}` : "") + (balance && holdings
+    ? ` · ${copy.securitiesLine} ${formatEuros(holdings, locale)}${settlesIn ? "" : ` · ${copy.cashLine} ${formatEuros(balance.balanceCents, locale)}`}`
     : "");
   const showLogo = logoOpen ?? lookup === "failed";
   const path = `/accounts/${account.id}`;
@@ -161,6 +193,7 @@ function AccountRow({ locale, account, lookup, action, balance }: {
       confirmDelete={copy.confirmDeleteAccount(account.name)}
       logo={<>
         {typeOpen && <TypeForm locale={locale} account={account} action={action} onDone={() => setTypeOpen(false)} />}
+        {settlementOpen && <SettlementForm locale={locale} account={account} cashAccounts={cashAccounts} action={action} onDone={() => setSettlementOpen(false)} />}
         {institutionOpen && <InstitutionForm locale={locale} account={account} action={action} onDone={() => setInstitutionOpen(false)} />}
         <AccountLogoControls account={account} locale={locale} lookup={lookup} open={showLogo} onDone={() => setLogoOpen(false)} />
       </>}
@@ -171,6 +204,11 @@ function AccountRow({ locale, account, lookup, action, balance }: {
         <button className="button button-quiet" type="button" aria-expanded={institutionOpen} onClick={() => setInstitutionOpen(!institutionOpen)}>
           {copy.changeInstitution}
         </button>
+        {investment && (
+          <button className="button button-quiet" type="button" aria-expanded={settlementOpen} onClick={() => setSettlementOpen(!settlementOpen)}>
+            {copy.changeSettlement}
+          </button>
+        )}
         <button className="button button-quiet" type="button" aria-expanded={showLogo} onClick={() => setLogoOpen(!showLogo)}>
           {accountLogoLabel(locale)}
         </button>
@@ -354,7 +392,7 @@ export function AccountsView({ locale, accounts, categories, rules, balances }: 
             {groupByInstitution(visibleAccounts, accountInstitution).map((item) => {
               const row = (account: AccountDto) => (
                 <AccountRow key={account.id} locale={locale} account={account} lookup={lookups.get(account.id)}
-                  action={accountsAction} balance={balances[account.id]} />
+                  action={accountsAction} balance={balances[account.id]} accounts={accounts} />
               );
               if (item.kind === "account") return row(item.account);
               const groupLogoId = item.accounts.find((account) => account.hasLogo)?.id;

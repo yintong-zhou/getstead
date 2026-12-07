@@ -24,15 +24,17 @@ function AccountLines({ account, locale }: { account: NetWorthData["perAccount"]
   const copy = netWorthCopy[locale];
   const shared = cashFlowCopy[locale];
   const split = account.holdingsCents !== 0;
+  // An account that settles in another one has no cash of its own to list, unless it still carries a balance.
+  const hideCash = split && account.settlementAccountId !== null && account.balanceCents === 0;
   return <>
-    <li className="manage-row worth-account">
+    {!hideCash && <li className="manage-row worth-account">
       <div className="row-text">
         <p>{account.name}{split && ` · ${shared.cashLine}`}{account.archived && <span className="badge">{shared.archivedSuffix}</span>}</p>
         <span>{shared.accountTypes[account.type]} ·{account.lastCheckDate ? `${copy.lastCheck}: ${account.lastCheckDate}` : copy.noCheck}</span>
         {account.archived && account.balanceCents !== 0 && <p className="worth-flag">{copy.archivedBalance}</p>}
       </div>
       <span className={`amount${account.balanceCents < 0 ? " negative" : ""}`}>{euros(account.balanceCents, locale)}</span>
-    </li>
+    </li>}
     {split && (
       <li className="manage-row worth-account">
         <div className="row-text">

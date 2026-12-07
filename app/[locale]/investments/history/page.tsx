@@ -7,7 +7,7 @@ import { TransactionHistory } from "@/components/investments/transaction-history
 import { readPageUser } from "@/server/auth/page-access";
 import { listAccounts } from "@/server/cash-flow/catalog";
 import { romeToday } from "@/server/cash-flow/dates";
-import { listInstruments, listTransactionsPage } from "@/server/investments/service";
+import { countVoidedTransactions, listInstruments, listTransactionsPage } from "@/server/investments/service";
 import { TRANSACTIONS_HISTORY, parseTransactionQuery, transactionHistoryHref } from "@/server/investments/transaction-query";
 import { isLocale } from "@/server/locale";
 
@@ -35,10 +35,10 @@ export default async function TransactionHistoryPage({ params, searchParams }: P
   const query = parseTransactionQuery(await searchParams);
   let data;
   try {
-    const [instruments, accounts, results] = await Promise.all([
-      listInstruments(user.userId), listAccounts(user.userId, true), listTransactionsPage(user.userId, query),
+    const [instruments, accounts, results, voidedCount] = await Promise.all([
+      listInstruments(user.userId), listAccounts(user.userId, true), listTransactionsPage(user.userId, query), countVoidedTransactions(user.userId),
     ]);
-    data = { ...results, instruments, accounts: accounts.filter((account) => account.type === "BROKERAGE" || account.type === "CRYPTO") };
+    data = { ...results, voidedCount, instruments, accounts: accounts.filter((account) => account.type === "BROKERAGE" || account.type === "CRYPTO") };
   } catch {
     return <UnavailableNotice locale={locale} path={TRANSACTIONS_HISTORY} />;
   }

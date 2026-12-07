@@ -308,6 +308,43 @@ test("unused categories are deleted with their rules and limits, and only by the
   await rejectsApi(deleteCategory(owner, unused.id), 404, "not_found");
 });
 
+test("an investment account settles in a cash account of the same user, and nothing else can", async () => {
+  const { deleteAccount } = await import("./catalog.ts");
+  const [user, other] = [await newUser(), await newUser()];
+  const bank = await account(user, "Synthetic bank");
+  const broker = await account(user, "Synthetic broker", "BROKERAGE");
+  const card = await account(user, "Synthetic card", "CARD");
+  const theirs = await account(other, "Synthetic theirs");
+
+  await rejectsApi(updateAccount(user, bank.id, { settlementAccountId: bank.id }), 422, "validation");
+  await rejectsApi(updateAccount(user, broker.id, { settlementAccountId: broker.id }), 422, "validation");
+  await rejectsApi(updateAccount(user, broker.id, { settlementAccountId: card.id }), 422, "validation");
+  await rejectsApi(updateAccount(user, broker.id, { settlementAccountId: theirs.id }), 422, "validation");
+  await rejectsApi(createAccount(user, { name: "Synthetic bad", type: "CHECKING", settlementAccountId: bank.id }), 422, "validation");
+  assert.equal((await listAccounts(user)).find((row) => row.id === broker.id)?.settlementAccountId, null);
+
+  assert.equal((await updateAccount(user, broker.id, { settlementAccountId: bank.id })).settlementAccountId, bank.id);
+  assert.equal((await updateAccount(user, broker.id, { name: "Synthetic broker renamed" })).settlementAccountId, bank.id, "other edits keep it");
+  await rejectsApi(updateAccount(user, bank.id, { type: "BROKERAGE" }), 409, "settlement_target");
+  await rejectsApi(deleteAccount(user, bank.id), 409, "account_in_use");
+  // The database refuses what the service would: an account settling in itself, or in another user's account.
+  await assert.rejects(admin.account.update({ where: { id: broker.id }, data: { settlementAccountId: broker.id } }));
+  await assert.rejects(admin.account.update({ where: { id: broker.id }, data: { settlementAccountId: theirs.id } }));
+
+  // An archived cash account cannot be newly chosen, but keeps working where it already is.
+  const spare = await account(user, "Synthetic spare", "SAVINGS");
+  await updateAccount(user, spare.id, { archived: true });
+  await rejectsApi(updateAccount(user, broker.id, { settlementAccountId: spare.id }), 409, "archived");
+  await updateAccount(user, bank.id, { archived: true });
+  assert.equal((await listAccounts(user, true)).find((row) => row.id === broker.id)?.settlementAccountId, bank.id);
+
+  // Changing the type away from an investment account clears the setting; clearing it explicitly works too.
+  assert.equal((await updateAccount(user, broker.id, { type: "CASH" })).settlementAccountId, null);
+  const crypto = await createAccount(user, { name: "Synthetic crypto", type: "CRYPTO", settlementAccountId: (await account(user, "Synthetic wallet", "CASH")).id });
+  assert.notEqual(crypto.settlementAccountId, null);
+  assert.equal((await updateAccount(user, crypto.id, { settlementAccountId: null })).settlementAccountId, null);
+});
+
 test("accounts with a movement or a balance check cannot be deleted", async () => {
   const { deleteAccount } = await import("./catalog.ts");
   assert.equal(typeof deleteAccount, "function", "The catalog must support account deletion");
@@ -372,7 +409,7 @@ test("pension accounts are tracked by balance checks and listed with their balan
   await recordCheck(user, { accountId: pension.id, asOf: "2026-06-30", balanceCents: 1_200_000 }, now);
   await recordCheck(user, { accountId: pension.id, asOf: "2026-09-30", balanceCents: 1_350_000 }, now);
   const [listed] = await listPensions(user, now);
-  assert.deepEqual({ ...listed }, { id: pension.id, name: "Synthetic pension", type: "PENSION", institution: null, archived: false, balanceCents: 1_350_000, holdingsCents: 0, lastCheckDate: "2026-09-30" });
+  assert.deepEqual({ ...listed }, { id: pension.id, name: "Synthetic pension", type: "PENSION", institution: null, settlementAccountId: null, archived: false, balanceCents: 1_350_000, holdingsCents: 0, lastCheckDate: "2026-09-30" });
   const worth = await getNetWorth(user, now);
   assert.equal(worth.assetsCents, 1_360_000, "the pension counts once, next to the checking balance");
   assert.equal(worth.holdingsCents, 0);

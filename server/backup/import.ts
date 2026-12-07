@@ -22,6 +22,8 @@ export type BackupRows = Record<TableKey, Row[]>;
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const CHUNK = 1_000;
 const MAX_ARCHIVED_CHARGES = 2_000;
+const INVESTMENT_ACCOUNTS = ["BROKERAGE", "CRYPTO"];
+const CASH_ACCOUNTS = ["CHECKING", "SAVINGS", "CASH"];
 
 const isObject = (value: unknown): value is Row => typeof value === "object" && value !== null && !Array.isArray(value);
 const invalid = (field: string, code = "validation"): never => { throw new ApiError(422, code, field); };
@@ -101,7 +103,8 @@ export function parseBackup(input: unknown): BackupRows {
         throw error instanceof ApiError ? new ApiError(422, error.code, `${key}[${index}].${error.field}`) : error;
       }
       for (const [name, field] of Object.entries(fields)) {
-        if (field.kind === "ref" && !field.archived && row[name] !== null && !ids[field.table].has(row[name] as string)) {
+        // A reference into the same table (an account's settlement account) is checked once every row is known, below.
+        if (field.kind === "ref" && !field.archived && field.table !== key && row[name] !== null && !ids[field.table].has(row[name] as string)) {
           invalid(`${key}[${index}].${name}`, "backup_reference");
         }
       }
@@ -111,6 +114,12 @@ export function parseBackup(input: unknown): BackupRows {
       }
       return row;
     });
+    for (const [name, field] of Object.entries(fields)) {
+      if (field.kind !== "ref" || field.table !== key) continue;
+      rows[key].forEach((row, index) => {
+        if (row[name] !== null && !ids[key].has(row[name] as string)) invalid(`${key}[${index}].${name}`, "backup_reference");
+      });
+    }
   }
   checkRules(rows, ids);
   return rows;
@@ -139,6 +148,13 @@ function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>) {
       || out.accountId === into.accountId) invalid(`transfers[${index}]`, "backup_transfer");
   });
 
+  // Mirrors updateAccount: an investment account settles in a bank, savings or cash account, never in itself.
+  rows.accounts.forEach((account, index) => {
+    if (account.settlementAccountId === null) return;
+    if (!INVESTMENT_ACCOUNTS.includes(account.type as string) || !CASH_ACCOUNTS.includes(accountType(account.settlementAccountId) as string)) {
+      invalid(`accounts[${index}].settlementAccountId`);
+    }
+  });
   rows.investmentTransactions.forEach((transaction, index) => {
     if (!["BROKERAGE", "CRYPTO"].includes(accountType(transaction.accountId) as string)) invalid(`investmentTransactions[${index}].accountId`);
   });

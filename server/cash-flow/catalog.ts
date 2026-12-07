@@ -1,17 +1,38 @@
 // Accounts and categories. Both are archived so old rows keep their references; unused ones can be deleted.
 
-import type { Account, Category } from "../../db/generated/client.ts";
+import type { Account, Category, Prisma } from "../../db/generated/client.ts";
 import { db } from "../auth/database.ts";
 import { addDays, romeToday, toDate } from "./dates.ts";
 import { Reader } from "./validate.ts";
-import { conflict, notFound } from "./errors.ts";
+import { ApiError, conflict, notFound } from "./errors.ts";
 
 export const accountTypes = ["CHECKING", "SAVINGS", "CARD", "BROKERAGE", "CRYPTO", "CASH", "DEBT", "PENSION"] as const;
 export const categoryKinds = ["EXPENSE", "INCOME"] as const;
 
 /** `institution` is the value the user set; null means it is recognised from the name (see accountInstitution). */
-export type AccountDto = { id: string; name: string; type: Account["type"]; institution: string | null; archived: boolean; hasLogo: boolean };
+export type AccountDto = {
+  id: string; name: string; type: Account["type"]; institution: string | null; archived: boolean; hasLogo: boolean;
+  /** Investment accounts only: the cash account their purchases, sales and income settle in. Null: their own cash. */
+  settlementAccountId: string | null;
+};
 export type CategoryDto = { id: string; name: string; kind: Category["kind"]; archived: boolean };
+
+const investmentTypes = ["BROKERAGE", "CRYPTO"];
+/** Accounts that can hold the cash of an investment account: money in a bank, a savings account or a wallet. */
+const settlementTypes = ["CHECKING", "SAVINGS", "CASH"];
+
+/**
+ * An investment account may settle in a cash account of the same user. The target is read under a shared row lock, so
+ * changing its type (updateAccount holds FOR UPDATE) cannot interleave with choosing it. A chain is impossible: a target is never an investment account.
+ */
+async function checkSettlement(client: Prisma.TransactionClient, userId: string, type: Account["type"], settlementAccountId: string) {
+  if (!investmentTypes.includes(type)) throw new ApiError(422, "validation", "settlementAccountId");
+  const [target] = await client.$queryRaw<{ type: string; archived: boolean }[]>`
+    SELECT type::text AS type, archived_at IS NOT NULL AS archived FROM stead_accounts
+    WHERE user_id = ${userId}::uuid AND account_id = ${settlementAccountId}::uuid FOR SHARE`;
+  if (!target || !settlementTypes.includes(target.type)) throw new ApiError(422, "validation", "settlementAccountId");
+  if (target.archived) throw conflict("archived");
+}
 
 /** Names are unique per user, archived ones included; say so instead of the generic conflict message. */
 async function uniqueName<T>(write: () => Promise<T>) {
@@ -26,7 +47,7 @@ async function uniqueName<T>(write: () => Promise<T>) {
 const logoPresence = { logo: { select: { accountId: true } } } as const;
 const accountDto = (row: Account & { logo?: { accountId: string } | null }): AccountDto => ({
   id: row.id, name: row.name, type: row.type, institution: row.institution, archived: row.archivedAt !== null,
-  hasLogo: Boolean(row.logo),
+  hasLogo: Boolean(row.logo), settlementAccountId: row.settlementAccountId,
 });
 const categoryDto = (row: Category): CategoryDto => ({ id: row.id, name: row.name, kind: row.kind, archived: row.archivedAt !== null });
 
@@ -48,10 +69,12 @@ export async function createAccount(userId: string, input: Record<string, unknow
   const name = reader.text("name", 80);
   const type = reader.oneOf("type", accountTypes);
   const institution = reader.nullableText("institution", 80) ?? null;
+  const settlementAccountId = reader.nullableUuid("settlementAccountId") ?? null;
   const openingBalanceCents = reader.optionalSignedCents("openingBalanceCents");
   reader.done();
   return uniqueName(() => db().$transaction(async (client) => {
-    const row = await client.account.create({ data: { userId, name, type, institution } });
+    if (settlementAccountId) await checkSettlement(client, userId, type, settlementAccountId);
+    const row = await client.account.create({ data: { userId, name, type, institution, settlementAccountId } });
     if (openingBalanceCents !== undefined) {
       await client.balanceCheck.create({
         data: { userId, accountId: row.id, asOf: toDate(addDays(romeToday(now), -1)), balanceCents: openingBalanceCents },
@@ -67,6 +90,7 @@ export async function updateAccount(userId: string, id: string, input: Record<st
   const name = reader.optionalText("name", 80);
   const type = reader.optionalOneOf("type", accountTypes);
   const institution = reader.nullableText("institution", 80);
+  const settlementAccountId = reader.nullableUuid("settlementAccountId");
   const archived = reader.optionalBool("archived");
   reader.done();
   const row = await uniqueName(() => db().$transaction(async (client) => {
@@ -75,12 +99,19 @@ export async function updateAccount(userId: string, id: string, input: Record<st
     if (type && !["BROKERAGE", "CRYPTO"].includes(type) && await client.investmentTransaction.count({ where: { userId, accountId: id } })) {
       throw conflict("investment_account");
     }
+    const current = await client.account.findUniqueOrThrow({ where: { userId_id: { userId, id } }, select: { type: true, settlementAccountId: true } });
+    const nextType = type ?? current.type;
+    if (settlementAccountId && !investmentTypes.includes(nextType)) throw new ApiError(422, "validation", "settlementAccountId");
+    // The settlement account follows the type: only investment accounts have one, and only cash accounts can be one.
+    const nextSettlement = !investmentTypes.includes(nextType) ? null : settlementAccountId === undefined ? current.settlementAccountId : settlementAccountId;
+    if (nextSettlement && (settlementAccountId !== undefined || type)) await checkSettlement(client, userId, nextType, nextSettlement);
+    if (type && !settlementTypes.includes(type) && await client.account.count({ where: { userId, settlementAccountId: id } })) throw conflict("settlement_target");
     // A property's mortgage link needs a DEBT account; the property writer locks this row too (FOR NO KEY UPDATE).
     if (type && type !== "DEBT" && await client.property.count({ where: { userId, mortgageAccountId: id } })) throw conflict("mortgage_account");
     return client.account.update({
       where: { userId_id: { userId, id } },
       include: logoPresence,
-      data: { name, type, institution, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) },
+      data: { name, type, institution, settlementAccountId: nextSettlement, ...(archived === undefined ? {} : { archivedAt: archived ? new Date() : null }) },
     });
   }));
   return accountDto(row);
