@@ -177,7 +177,7 @@ test("profile email changes normalize, allow same-email success, and map duplica
   assert.deepEqual(await getProfile(b), beforeB);
 });
 
-test("profile wrong passwords share the auth limiter across email and password changes and stop at five attempts", async () => {
+test("profile wrong passwords share the reauth limiter across email and password changes and stop at five attempts", async () => {
   const a = await profileUser();
   const before = await getProfile(a);
   for (let index = 0; index < 5; index++) {
@@ -187,7 +187,7 @@ test("profile wrong passwords share the auth limiter across email and password c
     await rejectsApi(request, 403, "invalid");
   }
   const limit = await admin.authLimit.findUniqueOrThrow({
-    where: { phase_subjectDigest: { phase: "password", subjectDigest: digestRateLimitSubject(encryptionKey(), a) } },
+    where: { phase_subjectDigest: { phase: "reauth", subjectDigest: digestRateLimitSubject(encryptionKey(), a) } },
   });
   assert.equal(limit.attempts, 5);
   await rejectsApi(changeEmail(a, { currentPassword: profilePassword, email: before.email }), 429, "limited");
@@ -372,7 +372,7 @@ test("pension accounts are tracked by balance checks and listed with their balan
   await recordCheck(user, { accountId: pension.id, asOf: "2026-06-30", balanceCents: 1_200_000 }, now);
   await recordCheck(user, { accountId: pension.id, asOf: "2026-09-30", balanceCents: 1_350_000 }, now);
   const [listed] = await listPensions(user, now);
-  assert.deepEqual({ ...listed }, { id: pension.id, name: "Synthetic pension", type: "PENSION", archived: false, balanceCents: 1_350_000, lastCheckDate: "2026-09-30" });
+  assert.deepEqual({ ...listed }, { id: pension.id, name: "Synthetic pension", type: "PENSION", institution: null, archived: false, balanceCents: 1_350_000, holdingsCents: 0, lastCheckDate: "2026-09-30" });
   const worth = await getNetWorth(user, now);
   assert.equal(worth.assetsCents, 1_360_000, "the pension counts once, next to the checking balance");
   assert.equal(worth.holdingsCents, 0);
