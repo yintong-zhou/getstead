@@ -353,7 +353,8 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 .budget-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding-block: 8px; }
 .budget-item > * { grid-column: 1 / -1; }
 .budget-item + .budget-item { border-top: 1px solid var(--glass-hairline); }
-.budget-item > .budget-caption { grid-column: 1; align-items: center; column-gap: 12px; margin: 0; font-size: 14px; }
+/* Wraps so a long name keeps its words whole and the amount moves under it on narrow screens. */
+.budget-item > .budget-caption { grid-column: 1; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 2px; margin: 0; font-size: 14px; }
 .budget-item .budget-name { min-width: 0; overflow-wrap: anywhere; }
 .budget-item .budget-amount { flex: none; }
 .budget-item progress { margin-block: 2px 4px; }

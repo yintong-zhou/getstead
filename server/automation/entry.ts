@@ -56,7 +56,7 @@ export function readEntry(input: Record<string, unknown>, today = romeToday()): 
 const DUPLICATE_WINDOW_MS = 2 * 60_000;
 
 /**
- * The same movement added through a token in the last two minutes, if any. Descriptions are encrypted
+ * The same movement booked in the last two minutes, if any, whether added by a token or in the app. Descriptions are encrypted
  * per row, so candidates are narrowed in SQL and compared after decryption.
  * ponytail: two requests racing in the same instant can both pass; add a per-user advisory lock if that shows up.
  */
