@@ -8,7 +8,9 @@ import { NoticeLine, useAction } from "../cash-flow/use-action";
 import { useConfirm } from "../confirm-dialog";
 import { profileCopy } from "./copy";
 
-export function AutomationSettings({ locale, tokens, origin }: { locale: Locale; tokens: TokenDto[]; origin: string }) {
+export function AutomationSettings({ locale, tokens, accounts, origin }: {
+  locale: Locale; tokens: TokenDto[]; accounts: Record<string, string>; origin: string;
+}) {
   const copy = profileCopy[locale];
   const text = copy.automation;
   const [created, setCreated] = useState<string | null>(null);
@@ -74,11 +76,23 @@ export function AutomationSettings({ locale, tokens, origin }: { locale: Locale;
       </div>
       <button className="button" disabled={request.pending}>{request.pending ? text.creating : text.create}</button>
     </form>}
-    <div className="profile-hint automation-howto">
+    <details className="profile-hint automation-howto">
+      <summary>{text.guideTitle}</summary>
+      <h3>{text.quickTitle}</h3>
+      <ol>{text.quickSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+      <p>{text.accountIds}</p>
+      {Object.keys(accounts).length === 0 ? <p>{text.noAccounts}</p> : <ul>
+        {Object.entries(accounts).map(([name, id]) => <li key={id}>{name}: <code>{id}</code></li>)}
+      </ul>}
+      <h3>{text.fullTitle}</h3>
+      <ol>{text.fullSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+      <h3>{text.addresses}</h3>
       <p>{text.howTo}</p>
       <p>{text.catalog} <code>{origin}/api/automation/catalog</code></p>
       <p>{text.entry} <code>{origin}/api/automation/movements</code></p>
-    </div>
+      <p>{text.limits}</p>
+      <p>{text.duplicates}</p>
+    </details>
     <NoticeLine notice={request.notice} />
     {dialog}
   </section>;

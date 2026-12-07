@@ -88,6 +88,10 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all;
 }
 .automation-howto { margin-top: 16px; }
+.automation-howto summary { min-height: 44px; display: flex; align-items: center; color: var(--brand-ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.automation-howto h3 { margin-top: 16px; color: var(--ink); font-size: 13px; }
+.automation-howto ol, .automation-howto ul { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 20px; }
+.automation-howto p { margin-top: 8px; }
 .automation-howto p + p { margin-top: 6px; }
 .automation-howto code { overflow-wrap: anywhere; }
 .backup-file-field { margin-top: 16px; }

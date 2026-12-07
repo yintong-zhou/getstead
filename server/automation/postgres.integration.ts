@@ -131,7 +131,7 @@ test("movements: sign follows the category, and another user's account or catego
   const otherFood = await createCategory(other, { name: "Other food", kind: "EXPENSE" });
 
   const expense = await addMovement(mine, { accountId: bank.id, amount: "12,50", description: "Synthetic coffee", categoryId: food.id, date: "2026-12-01" });
-  assert.deepEqual({ ...expense, id: undefined }, { id: undefined, amountCents: -1_250, bookingDate: "2026-12-01", category: "Synthetic food" });
+  assert.deepEqual({ ...expense, id: undefined }, { id: undefined, amountCents: -1_250, bookingDate: "2026-12-01", category: "Synthetic food", duplicate: false });
   const income = await addMovement(mine, { accountId: bank.id, amount: "1500", description: "Synthetic salary", categoryId: salary.id });
   assert.equal(income.amountCents, 150_000);
   const refund = await addMovement(mine, { accountId: bank.id, amount: "5", description: "Synthetic refund", categoryId: food.id, type: "income" });
@@ -144,11 +144,54 @@ test("movements: sign follows the category, and another user's account or catego
   assert.equal(await owner.movement.count({ where: { userId: mine } }), 3);
 });
 
+test("the same movement sent again within two minutes returns the first one instead of a copy", async () => {
+  const userId = await user();
+  const bank = await createAccount(userId, { name: "Synthetic bank", type: "CHECKING" });
+  const food = await createCategory(userId, { name: "Synthetic food", kind: "EXPENSE" });
+  const coffee = { accountId: bank.id, amount: "1,20", description: "Synthetic coffee", date: "2026-12-01" };
+  const count = () => owner.movement.count({ where: { userId } });
+  const now = new Date();
+
+  const first = await addMovement(userId, coffee, now);
+  const again = await addMovement(userId, { ...coffee, amount: "1.20", description: " Synthetic coffee " }, new Date(now.getTime() + 60_000));
+  assert.deepEqual(again, { ...first, duplicate: true }, "same amount and trimmed description count as the same movement");
+  assert.equal(await count(), 1);
+
+  for (const different of [{ amount: "1,30" }, { description: "Synthetic tea" }, { date: "2026-12-02" }, { categoryId: food.id }, { type: "income" }]) {
+    assert.equal((await addMovement(userId, { ...coffee, ...different }, now)).duplicate, false, JSON.stringify(different));
+  }
+  assert.equal(await count(), 6);
+
+  assert.equal((await addMovement(userId, coffee, new Date(Date.now() + 3 * 60_000))).duplicate, false, "after the window it is a new movement");
+  await owner.movement.updateMany({ where: { userId }, data: { voidedAt: new Date() } });
+  assert.equal((await addMovement(userId, coffee)).duplicate, false, "a voided movement is not a duplicate");
+  assert.equal(await count(), 8);
+});
+
+test("each token has its own budget: 10 movements and 30 catalog reads per 15 minutes", async () => {
+  const userId = await user();
+  const [first, second] = [newToken(), newToken()];
+  await owner.automationToken.createMany({ data: [first, second].map((token) => ({ userId, label: "Synthetic", tokenDigest: digestToken(token)! })) });
+  const request = (limit: "automove" | "autocat", token: string) =>
+    automation(async () => ({ ok: true }), { limit })(new NextRequest("http://127.0.0.1/api/automation/x", { headers: { authorization: bearer(`gst_${token}`) } }));
+
+  for (let attempt = 0; attempt < 10; attempt += 1) assert.equal((await request("automove", first)).status, 200);
+  const limited = await request("automove", first);
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("retry-after"), "900");
+  assert.deepEqual(await limited.json(), { error: "limited" });
+  assert.equal((await request("automove", second)).status, 200, "another token is not affected");
+  assert.equal((await request("autocat", first)).status, 200, "catalog reads have their own budget");
+
+  for (let attempt = 1; attempt < 30; attempt += 1) assert.equal((await request("autocat", first)).status, 200);
+  assert.equal((await request("autocat", first)).status, 429);
+});
+
 test("route wrapper: bearer only, cookies ignored, JSON body required, errors without details", async () => {
   const userId = await user();
   const bank = await createAccount(userId, { name: "Synthetic bank", type: "CHECKING" });
   const { token } = await createToken(userId, { label: "iPhone", currentPassword: password });
-  const handler = automation(async ({ userId: id, body }) => addMovement(id, await body()), { status: 201 });
+  const handler = automation(async ({ userId: id, body }) => addMovement(id, await body()), { limit: "automove", status: 201 });
   const post = (headers: Record<string, string>, body?: string) =>
     handler(new NextRequest("http://127.0.0.1/api/automation/movements", { method: "POST", headers, body }));
   const payload = JSON.stringify({ accountId: bank.id, amount: "3,20", description: "Synthetic bus" });
