@@ -27,6 +27,7 @@ import "./movements.css";
 type Kind = "EXPENSE" | "INCOME" | "REFUND" | "TRANSFER";
 
 type Props = {
+  userId: string;
   locale: Locale;
   month: string;
   today: string;
@@ -81,7 +82,7 @@ function Segmented({ legend, value, options, onChange }: {
 
 // ---- Create -------------------------------------------------------------------------------------
 
-function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props, "locale" | "today" | "accounts" | "categories">) {
+function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pick<Props, "userId" | "locale" | "today" | "accounts" | "categories">) {
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
   const ids = useId();
@@ -90,7 +91,7 @@ function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props
   const creator = useAction(locale);
   const active = accounts.filter((account) => !account.archived);
   const [kind, setKind] = useState<Kind>("EXPENSE");
-  const [accountId, setAccountId] = useState(active[0]?.id ?? "");
+  const [chosenAccountId, setAccountId] = useState(active[0]?.id ?? "");
   const [chosenTo, setToAccountId] = useState(active[1]?.id ?? "");
   const [date, setDate] = useState(today);
   const [arrival, setArrival] = useState("");
@@ -108,14 +109,26 @@ function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props
   const [newKind, setNewKind] = useState<"EXPENSE" | "INCOME" | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const categoryPopover = useRef<HTMLDivElement>(null);
+  const restoredUser = useRef<string | null>(null);
   const setCreateNotice = creator.setNotice;
   const categories = [...loaded, ...added.filter((category) => !loaded.some((item) => item.id === category.id))];
+
+  useEffect(() => {
+    if (restoredUser.current === userId) return;
+    restoredUser.current = userId;
+    try {
+      const saved = localStorage.getItem(`getstead:last-account:${userId}`);
+      // Restore browser-only state after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (saved && accounts.some((account) => account.id === saved && !account.archived)) setAccountId(saved);
+    } catch { /* Storage is optional. */ }
+  }, [userId, accounts]);
 
   useEffect(() => {
     if (kind === "TRANSFER" || !description.trim()) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const result = await call<{ categoryId: string | null }>("POST", "/rules/suggest", { description });
+      const result = await call<{ categoryId: string | null }>("POST", "/rules/suggest", { description, kind });
       if (current && result.ok) setSuggestion({ description, categoryId: result.data.categoryId });
     }, 300);
     return () => {
@@ -142,6 +155,10 @@ function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props
     return () => document.removeEventListener("pointerdown", dismissOutside);
   }, [creating, creator.pending, ids, setCreateNotice]);
 
+  // Keep the displayed and submitted account valid when the account list changes.
+  const accountId = active.some((account) => account.id === chosenAccountId)
+    ? chosenAccountId
+    : active[0]?.id ?? "";
   // The destination can never equal the source: fall back to the first other account.
   const toAccountId = chosenTo !== accountId && active.some((account) => account.id === chosenTo)
     ? chosenTo
@@ -158,6 +175,8 @@ function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props
 
   function changeKind(next: Kind) {
     setKind(next);
+    // The suggestion depends on the kind; drop the old one until the new lookup answers.
+    setSuggestion(null);
     if (next === "REFUND" && manual && !expenseIds.has(manual)) setManual(null);
     if (next === "TRANSFER") setCreating(false);
   }
@@ -214,6 +233,7 @@ function NewMovement({ locale, today, accounts, categories: loaded }: Pick<Props
       })), copy.created);
 
     if (result) {
+      try { localStorage.setItem(`getstead:last-account:${userId}`, accountId); } catch { /* Storage is optional. */ }
       setAmount("");
       setDescription("");
       setRemember("");
@@ -686,7 +706,7 @@ export function MovementsView(props: Props) {
 
   return (
     <div className="stack cash-flow-view">
-      <NewMovement locale={locale} today={today} accounts={accounts} categories={categories} />
+      <NewMovement userId={props.userId} locale={locale} today={today} accounts={accounts} categories={categories} />
 
       <section className="card" aria-labelledby="register-title">
         <div className="card-head">

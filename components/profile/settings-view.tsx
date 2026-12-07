@@ -1,12 +1,16 @@
 import Link from "next/link";
 import type { Locale } from "@/server/locale";
+import type { TokenDto } from "@/server/automation/tokens";
+import { AutomationSettings } from "./automation-settings";
 import { BackupSettings } from "./backup-settings";
 import { CashReportingSettings } from "./cash-reporting-settings";
 import { profileCopy } from "./copy";
 import { GlassSettings } from "./glass-settings";
 import { ThemeSettings } from "./theme-settings";
 
-export function SettingsView({ locale, admin, excludeCash }: { locale: Locale; admin: boolean; excludeCash: boolean }) {
+export function SettingsView({ locale, admin, excludeCash, tokens, origin }: {
+  locale: Locale; admin: boolean; excludeCash: boolean; tokens: TokenDto[]; origin: string;
+}) {
   const copy = profileCopy[locale];
   return <div className="profile-grid">
     <ThemeSettings locale={locale} />
@@ -18,6 +22,10 @@ export function SettingsView({ locale, admin, excludeCash }: { locale: Locale; a
         <Link className="button button-quiet" href="/it/profile/settings" lang="it" hrefLang="it" aria-current={locale === "it" ? "page" : undefined}>Italiano</Link>
       </div>
     </section>
-    {!admin && <><CashReportingSettings locale={locale} excludeCash={excludeCash} /><BackupSettings locale={locale} /></>}
+    {!admin && <>
+      <CashReportingSettings locale={locale} excludeCash={excludeCash} />
+      <AutomationSettings locale={locale} tokens={tokens} origin={origin} />
+      <BackupSettings locale={locale} />
+    </>}
   </div>;
 }

@@ -8,6 +8,9 @@ GRANT UPDATE (totp_secret, last_totp_step) ON public.stead_users TO stead_auth_a
 GRANT SELECT, INSERT, DELETE ON public.stead_login_challenges, public.stead_sessions TO stead_auth_app;
 GRANT UPDATE (expires_at) ON public.stead_sessions TO stead_auth_app; -- sliding renewal; created_at is never updated
 GRANT SELECT, INSERT, UPDATE ON public.stead_auth_limits TO stead_auth_app;
+-- Automation tokens: created, listed and revoked by their owner; only the last-use time changes.
+GRANT SELECT, INSERT, DELETE ON public.stead_automation_tokens TO stead_auth_app;
+GRANT UPDATE (last_used_at) ON public.stead_automation_tokens TO stead_auth_app;
 
 -- Profile (M0 follow-up)
 GRANT UPDATE (email, password_hash, display_name, exclude_cash, accrual_basis) ON public.stead_users TO stead_auth_app;

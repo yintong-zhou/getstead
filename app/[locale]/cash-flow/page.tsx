@@ -59,7 +59,7 @@ export default async function CashFlowPage({ params, searchParams }: Props) {
   const copy = cashFlowCopy[locale];
   return (
     <AppShell locale={locale} current="cash-flow" title={copy.cashFlowTitle} subtitle={copy.cashFlowIntro} query={`?month=${month}${show === 5 ? "&show=5" : ""}`} profile={user.profile}>
-      <MovementsView locale={locale} month={month} today={today} {...data} show={show} />
+      <MovementsView userId={user.userId} locale={locale} month={month} today={today} {...data} show={show} />
     </AppShell>
   );
 }

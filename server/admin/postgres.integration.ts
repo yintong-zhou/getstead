@@ -13,6 +13,7 @@ import { sessionCookie } from "../auth/http.ts";
 import { readSession, signIn, verifyMfa } from "../auth/service.ts";
 import { ApiError } from "../cash-flow/errors.ts";
 import { api } from "../cash-flow/http.ts";
+import { authenticateToken } from "../automation/tokens.ts";
 import { changePassword } from "../profile/service.ts";
 import { listEvents, pruneEvents, recordEvent } from "./logs.ts";
 import { adminOverview, createUser, listUsers, resetUserPassword, setUserDisabled } from "./users.ts";
@@ -167,9 +168,13 @@ test("a disabled account loses its sessions and pending challenges and cannot si
   const now = Math.floor(Date.now() / 30_000) * 30 + 1;
   const pending = await signIn(target.email, password);
   assert.equal(pending.status, "mfa");
+  const automation = newToken();
+  await db().automationToken.create({ data: { userId: target.id, label: "Synthetic", tokenDigest: digestToken(automation)! } });
+  assert.equal(await authenticateToken(`Bearer gst_${automation}`), target.id);
 
   await setUserDisabled(actor.id, target.id, true);
   assert.equal(await readSession(token), null);
+  assert.equal(await db().automationToken.count({ where: { userId: target.id } }), 0);
   assert.equal(await db().loginChallenge.count({ where: { userId: target.id } }), 0);
   assert.deepEqual(await verifyMfa(pending.token, await generate({ secret: target.secret, epoch: now }), now), { status: "expired" });
   assert.equal((await signIn(target.email, password)).status, "disabled");
@@ -181,6 +186,7 @@ test("a disabled account loses its sessions and pending challenges and cannot si
 
   await setUserDisabled(actor.id, target.id, false);
   assert.ok(await readSession(sneaky));
+  assert.equal(await authenticateToken(`Bearer gst_${automation}`), null, "enabling does not revive a token");
   assert.equal((await signIn(target.email, password)).status, "mfa");
 
   const events = await listEvents(new URLSearchParams({ kind: "SECURITY", userId: target.id }));

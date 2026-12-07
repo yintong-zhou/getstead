@@ -2,8 +2,9 @@
 
 import type { Prisma } from "../../db/generated/client.ts";
 import { db } from "../auth/database.ts";
-import { matchRule, normalizePhrase, type RuleRow } from "./calc.ts";
+import { matchRule, normalizePhrase, suggestFromHistory, type CategoryKindName, type HistoryRow, type RuleRow } from "./calc.ts";
 import { ApiError, notFound } from "./errors.ts";
+import { decryptText, movementContext } from "./text-crypto.ts";
 import { Reader } from "./validate.ts";
 
 type Client = Prisma.TransactionClient;
@@ -17,8 +18,32 @@ async function activeRules(client: Client, userId: string): Promise<RuleRow[]> {
   });
 }
 
-export async function suggestCategory(client: Client, userId: string, description: string) {
-  return matchRule(description, await activeRules(client, userId));
+/** How many recent categorised movements the history fallback reads (all decrypted in memory). */
+const HISTORY_SIZE = 300;
+
+/** The user's recent movements with an active category, newest first, decrypted in memory only. */
+async function recentHistory(client: Client, userId: string): Promise<HistoryRow[]> {
+  const rows = await client.movement.findMany({
+    where: { userId, voidedAt: null, transferId: null, categoryId: { not: null }, category: { archivedAt: null } },
+    select: { id: true, description: true, categoryId: true, category: { select: { kind: true } } },
+    orderBy: [{ bookingDate: "desc" }, { createdAt: "desc" }],
+    take: HISTORY_SIZE,
+  });
+  return rows.flatMap((row) => row.categoryId && row.category ? [{
+    description: decryptText(userId, movementContext(row.id), row.description),
+    categoryId: row.categoryId,
+    kind: row.category.kind,
+  }] : []);
+}
+
+/**
+ * Rules first; when none matches, the category the user usually gives to similar descriptions of
+ * `kind` (any kind when null). `rule` is null when the suggestion comes from the history.
+ */
+export async function suggestCategory(client: Client, userId: string, description: string, kind: CategoryKindName | null) {
+  const rule = matchRule(description, await activeRules(client, userId));
+  if (rule) return { categoryId: rule.categoryId, rule };
+  return { categoryId: suggestFromHistory(description, kind, await recentHistory(client, userId)), rule: null };
 }
 
 /** Stores or re-points the rule for a phrase. The category must be one of the user's active categories. */
@@ -61,7 +86,8 @@ export async function deleteRule(userId: string, id: string) {
 export async function suggestForDescription(userId: string, input: Record<string, unknown>) {
   const reader = new Reader(input);
   const description = reader.text("description", 200);
+  // A refund is filed under an expense category. Without a kind the history of both kinds counts.
+  const kind = reader.optionalOneOf("kind", ["EXPENSE", "INCOME", "REFUND"] as const);
   reader.done();
-  const rule = await suggestCategory(db(), userId, description);
-  return { categoryId: rule?.categoryId ?? null, rule };
+  return suggestCategory(db(), userId, description, kind === "REFUND" ? "EXPENSE" : kind ?? null);
 }

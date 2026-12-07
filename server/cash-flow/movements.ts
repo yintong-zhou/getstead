@@ -165,7 +165,7 @@ export async function getMovement(userId: string, id: string) {
 
 /**
  * An explicit categoryId (a category or null) always wins. Only when the field is absent does the
- * longest matching remembered phrase pick the category.
+ * longest matching remembered phrase pick the category, else the user's history (see suggestCategory).
  */
 export async function createMovement(userId: string, input: Record<string, unknown>) {
   const reader = new Reader(input);
@@ -182,7 +182,9 @@ export async function createMovement(userId: string, input: Record<string, unkno
     if (explicitCategory) await activeCategory(tx, userId, explicitCategory);
     const categoryId = explicitCategory !== undefined
       ? explicitCategory
-      : (await suggestCategory(tx, userId, description))?.categoryId ?? null;
+      // Same path as the form's suggestion, so the saved category is the one shown. A refund always
+      // arrives with an explicit category, so a positive amount here means income.
+      : (await suggestCategory(tx, userId, description, amountCents < 0 ? "EXPENSE" : "INCOME")).categoryId;
 
     if (rememberPhrase !== undefined) {
       if (!categoryId) throw new ApiError(422, "validation", "rememberPhrase");

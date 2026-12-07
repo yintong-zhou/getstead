@@ -4,6 +4,8 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type CSS
 import { createPortal } from "react-dom";
 import { Icon } from "./icon";
 import { filterGroups } from "./select-filter";
+import { navigationBottom, selectPosition, triggerInLayoutViewport } from "./select-position";
+import { isTouchTap } from "./select-touch";
 
 /** `pinned` options stay visible while the user types a search (e.g. "New category"). */
 type Option = { value: string; label: string; disabled?: boolean; pinned?: boolean };
@@ -29,6 +31,8 @@ export function Select(props: Props) {
   const search = useRef({ text: "", time: 0 });
   // On touch screens a tap on the popup blurs the trigger before the click arrives; ignore that blur while a press is in progress.
   const pressing = useRef(false);
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const touchClick = useRef(false);
   const releaseSoon = () => { setTimeout(() => { pressing.current = false; }, 500); };
   const blur = () => { if (!pressing.current) { setOpen(false); setText(null); } };
   const groups = props.groups ?? [{ label: "", options: props.options }];
@@ -54,22 +58,17 @@ export function Select(props: Props) {
   function place() {
     const rect = trigger.current!.getBoundingClientRect();
     const viewport = window.visualViewport;
-    const top = (viewport?.offsetTop ?? 0) + 12;
-    let bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - 12;
-    const navigation = trigger.current?.closest("dialog[open]") ? null : document.querySelector<HTMLElement>(".navigation");
-    if (navigation && getComputedStyle(navigation).position === "fixed") {
-      bottom = Math.min(bottom, navigation.getBoundingClientRect().top - 8);
+    const top = viewport?.offsetTop ?? 0;
+    const bottom = top + (viewport?.height ?? window.innerHeight);
+    let limitBottom = bottom;
+    if (!trigger.current?.closest("dialog[open]")) {
+      const bars = Array.from(document.querySelectorAll<HTMLElement>(".navigation"), (bar) => {
+        const style = getComputedStyle(bar);
+        return { fixed: style.position === "fixed", visible: bar.getClientRects().length > 0 && style.visibility === "visible", top: bar.getBoundingClientRect().top };
+      });
+      limitBottom = navigationBottom(bottom, bars);
     }
-    const below = Math.max(0, bottom - rect.bottom - 6);
-    const above = Math.max(0, rect.top - top - 6);
-    const upward = below < 280 && above > below;
-    const width = Math.min(rect.width, window.innerWidth - 24);
-    setPosition({
-      position: "fixed", width,
-      left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
-      ...(upward ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }),
-      maxHeight: Math.min(280, upward ? above : below),
-    });
+    setPosition(selectPosition(rect, { top, bottom, limitBottom, width: window.innerWidth }));
   }
 
   function show(index = Math.max(0, selected)) {
@@ -118,15 +117,26 @@ export function Select(props: Props) {
       if (!trigger.current?.contains(event.target as Node) && !popup.current?.contains(event.target as Node)) setOpen(false);
     };
     const reposition = () => place();
+    const onScroll = () => {
+      const field = trigger.current;
+      if (field && !triggerInLayoutViewport(field.getBoundingClientRect(), window.innerWidth, window.innerHeight)) {
+        setOpen(false);
+        setText(null);
+      } else {
+        place();
+      }
+    };
+    const frame = requestAnimationFrame(reposition);
     document.addEventListener("pointerdown", outside);
     window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("scroll", onScroll, true);
     window.visualViewport?.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("scroll", reposition);
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener("pointerdown", outside);
       window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.visualViewport?.removeEventListener("resize", reposition);
       window.visualViewport?.removeEventListener("scroll", reposition);
     };
@@ -195,7 +205,15 @@ export function Select(props: Props) {
             disabled={props.disabled} aria-label={props["aria-label"]} aria-expanded={expanded} aria-haspopup="listbox" aria-autocomplete="list" aria-controls={expanded ? popupId : undefined}
             aria-activedescendant={expanded && visible.length ? `${popupId}-${activeIndex}` : undefined} aria-describedby={props["aria-describedby"]} aria-required={props.required || undefined}
             value={text ?? options[selected]?.label ?? ""} onChange={(event) => type(event.target.value)}
-            onFocus={(event) => event.target.select()} onClick={() => { if (!expanded) show(); }} onKeyDown={keyDown}
+            onFocus={(event) => event.target.select()}
+            onPointerDown={(event) => { touchClick.current = event.pointerType === "touch"; touch.current = event.pointerType === "touch" ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null; }}
+            onPointerCancel={(event) => { if (touch.current?.id === event.pointerId) touch.current = null; }}
+            onPointerUp={(event) => {
+              const start = touch.current;
+              touch.current = null;
+              if (isTouchTap(start, { id: event.pointerId, x: event.clientX, y: event.clientY }, event.currentTarget.getBoundingClientRect()) && !expanded) show();
+            }}
+            onClick={(event) => { if (event.detail !== 0 && touchClick.current) { touchClick.current = false; return; } if (!expanded) show(); }} onKeyDown={keyDown}
             onBlur={blur}
           />
           <Icon name="chevron" size={18} />

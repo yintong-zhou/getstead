@@ -29,7 +29,7 @@ export async function updateDisplayName(userId: string, input: unknown): Promise
   return profileResult(await db().user.update({ where: { id: userId }, data: { displayName }, select: profileFields }));
 }
 
-async function verifiedHash(userId: string, password: unknown) {
+export async function verifiedHash(userId: string, password: unknown) {
   if (!validPasswordInput(password)) throw new ApiError(422, "validation", "currentPassword");
   if (!await reserveAttempt("reauth", userId)) throw new ApiError(429, "limited");
   const user = await db().user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
@@ -102,6 +102,8 @@ export async function updateTotp(userId: string, sessionToken: string, input: Re
     }, select: { id: true } });
     await tx.loginChallenge.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId, tokenDigest: { not: tokenDigest } } });
+    // Like other sessions, automation tokens may belong to whoever the 2FA change is meant to lock out.
+    await tx.automationToken.deleteMany({ where: { userId } });
     return { totpEnabled };
   });
 }
@@ -147,5 +149,7 @@ export async function changePassword(
     await tx.user.update({ where: { id: userId }, data: { passwordHash: nextHash, mustChangePassword: false }, select: { id: true } });
     await tx.session.deleteMany({ where: { userId, tokenDigest: { not: tokenDigest } } });
     await tx.loginChallenge.deleteMany({ where: { userId } });
+    // A new password may answer a leak: automation tokens go with the other sessions.
+    await tx.automationToken.deleteMany({ where: { userId } });
   });
 }

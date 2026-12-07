@@ -44,6 +44,7 @@ export async function resetOwner(emailInput: string, password: string, client = 
     const { id: userId } = owner;
     await tx.loginChallenge.deleteMany({ where: { userId } });
     await tx.session.deleteMany({ where: { userId } });
+    await tx.automationToken.deleteMany({ where: { userId } });
     await tx.authLimit.deleteMany({ where: { subjectDigest: digestRateLimitSubject(key, userId) } });
     return true;
   });

@@ -4,6 +4,8 @@ import { AppShell } from "@/components/app-shell";
 import { UnavailableNotice } from "@/components/auth/auth-shell";
 import { profileCopy } from "@/components/profile/copy";
 import { SettingsView } from "@/components/profile/settings-view";
+import { listTokens, type TokenDto } from "@/server/automation/tokens";
+import { appOrigin } from "@/server/auth/config";
 import { readPageUser } from "@/server/auth/page-access";
 import { getCashReporting } from "@/server/cash-flow/cash-settings";
 import { isLocale } from "@/server/locale";
@@ -25,13 +27,14 @@ export default async function SettingsPage({ params }: Props) {
   if (user.status === "anonymous") redirect(`/${locale}/login`);
   if (user.status === "unavailable") return <UnavailableNotice locale={locale} path="/profile/settings" />;
   let excludeCash = false;
+  let tokens: TokenDto[] = [];
   try {
-    if (!user.profile.admin) excludeCash = (await getCashReporting(user.userId)).excludeCash;
+    if (!user.profile.admin) [{ excludeCash }, tokens] = await Promise.all([getCashReporting(user.userId), listTokens(user.userId)]);
   } catch {
     return <UnavailableNotice locale={locale} path="/profile/settings" />;
   }
   const copy = profileCopy[locale];
   return <AppShell locale={locale} current="profile" routePath="/profile/settings" title={copy.settings} subtitle={copy.settingsIntro} profile={user.profile}>
-    <SettingsView locale={locale} admin={user.profile.admin} excludeCash={excludeCash} />
+    <SettingsView locale={locale} admin={user.profile.admin} excludeCash={excludeCash} tokens={tokens} origin={appOrigin().origin} />
   </AppShell>;
 }

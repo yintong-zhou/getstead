@@ -94,8 +94,10 @@ test("profile TOTP enrollment controls whether sign-in requires a code", async (
   assert.deepEqual(await verifyMfa(setup.enrollmentToken, code, now), { status: "expired" });
   await assert.rejects(updateTotp(userId, other.token, confirmation, now), { code: "enrollment_expired" });
   await assert.rejects(updateTotp(userId, first.token, { ...confirmation, code: code === "000000" ? "999999" : "000000" }, now), { code: "invalid_code" });
+  await db().automationToken.create({ data: { userId, label: "Synthetic", tokenDigest: digestToken(newToken())! } });
   assert.deepEqual(await updateTotp(userId, first.token, confirmation, now), { totpEnabled: true });
   assert.equal(await readSession(other.token), null);
+  assert.equal(await db().automationToken.count({ where: { userId } }), 0, "a 2FA change revokes automation tokens like other sessions");
   assert.ok(await readSession(first.token));
 
   await db().authLimit.updateMany({ where: { subjectDigest: digestRateLimitSubject(encryptionKey(), userId) }, data: { windowUntil: new Date(0) } });
