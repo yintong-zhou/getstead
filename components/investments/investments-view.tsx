@@ -9,8 +9,8 @@ import type { InstrumentDto, PortfolioData, TransactionDto } from "@/server/inve
 import { formatEuros, localeTags, type Locale } from "@/server/locale";
 import { cashFlowCopy } from "../cash-flow/copy";
 import { investmentsCopy } from "./copy";
-import { formatDecimal, formatHoldingDecimal, hasHoldingPrecision } from "./numbers";
-import { Instruments, PriceHistory, Transactions, useInvestmentAction, investmentCall, type DeletePositionProps, type Quote } from "./forms";
+import { formatHoldingDecimal, hasHoldingPrecision } from "./numbers";
+import { Instruments, Transactions, useInvestmentAction, investmentCall, type DeletePositionProps, type Quote } from "./forms";
 import { NoticeLine } from "../cash-flow/use-action";
 import { euros, signedText } from "@/components/euros";
 import { Icon } from "@/components/icon";
@@ -238,6 +238,5 @@ export function InvestmentsView({ locale, data, accounts, instruments, transacti
     <Performance locale={locale} data={data} />
     <Transactions locale={locale} today={data.today} accounts={accounts} instruments={instruments} transactions={transactions} />
     <Instruments locale={locale} instruments={instruments} marketEnabled={marketEnabled} {...position} />
-    <PriceHistory locale={locale} today={data.today} instruments={instruments} quotes={quotes} displayPrice={(value) => formatDecimal(value, locale, true)} />
   </div>;
 }

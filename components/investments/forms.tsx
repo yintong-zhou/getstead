@@ -2,7 +2,7 @@
 
 import { DateField } from "../date-field";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Select } from "../select";
 import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { InstrumentDto, InstrumentSetupResult, PortfolioData, TransactionDto } from "@/server/investments/service";
@@ -17,8 +17,9 @@ import { useConfirm } from "../confirm-dialog";
 import { editableEuros } from "../money";
 import { InfoTip } from "@/components/info-tip";
 import { investmentsCopy } from "./copy";
-import { ordinalPatch, parseInvestmentEuros, parsePositiveDecimal, parsePurchaseTotal, parseUnitPrice } from "./numbers";
+import { ordinalPatch, parseInvestmentEuros, parsePositiveDecimal, parsePurchaseTotal } from "./numbers";
 import { euros } from "@/components/euros";
+import { Icon } from "@/components/icon";
 import { transactionHistoryHref } from "@/server/investments/transaction-query";
 
 export type Quote = Pick<Awaited<ReturnType<typeof import("@/server/investments/service").listQuotes>>[number],
@@ -68,6 +69,27 @@ const dateBounds = { min: "2000-01-01", max: "2100-12-31", required: true } as c
 
 function optionRows(rows: (InstrumentDto | AccountDto)[], archived: string, currentId?: string): Opt[] {
   return rows.map((row) => ({ value: row.id, label: row.name + (row.archived ? ` · ${archived}` : ""), disabled: row.archived && row.id !== currentId }));
+}
+
+/** Modal shell for an "add" form: opened from a button, closed by Esc, a click outside or Cancel. */
+function FormModal({ title, titleId, cancelLabel, onClose, children }: {
+  title: string; titleId: string; cancelLabel: string; onClose: () => void; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return <dialog ref={ref} className="confirm-dialog account-dialog" aria-labelledby={titleId}
+    onCancel={(event) => { event.preventDefault(); onClose(); }}
+    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="card-head">
+      <h2 id={titleId}>{title}</h2>
+      <button className="button button-quiet" type="button" onClick={onClose}>{cancelLabel}</button>
+    </div>
+    {children}
+  </dialog>;
 }
 
 type TransactionProps = {
@@ -207,7 +229,8 @@ export function TransactionList({ transactions, ...props }: TransactionListProps
 
 export function Transactions({ transactions, ...props }: Omit<TransactionListProps, "onDeleted">) {
   const { accounts, instruments, locale } = props;
-  const [deleted, setDeleted] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(null);
+  const [adding, setAdding] = useState(false);
   const copy = investmentsCopy[locale];
   const shared = cashFlowCopy[locale];
   const preview = movementsCopy[locale];
@@ -215,26 +238,27 @@ export function Transactions({ transactions, ...props }: Omit<TransactionListPro
   const activeAccounts = accounts.some((account) => !account.archived);
   const activeInstruments = instruments.some((instrument) => !instrument.archived);
 
-  return <>
-    <section className="card stack-half" aria-labelledby="investments-record-title">
-      <h2 id="investments-record-title">{copy.transaction}</h2>
-      <p className="hint investment-note">{copy.transactionHint}</p>
-      {activeAccounts && activeInstruments && <TransactionForm {...props} />}
-      {!activeAccounts && <div className="empty-inline"><p>{copy.accountHint}</p><Link className="text-link" href={`/${locale}/accounts`}>{shared.goToAccounts}</Link></div>}
-      {!activeInstruments && <div className="empty-inline"><p>{copy.instrumentHint}</p><a className="text-link" href="#investments-instruments">{copy.instruments}</a></div>}
-    </section>
-    <section className="card stack-half" aria-labelledby="investments-transactions-title">
-      <div className="card-head">
-        <h2 id="investments-transactions-title">{copy.transactions}</h2>
+  return <section className="card stack-half" aria-labelledby="investments-transactions-title">
+    <div className="card-head">
+      <h2 id="investments-transactions-title">{copy.transactions}</h2>
+      <div className="card-head-actions">
         {transactions.length > 0 && <Link className="text-link" href={transactionHistoryHref(locale)}>{copy.viewAllTransactions}</Link>}
+        {activeAccounts && activeInstruments && <button className="icon-button" type="button" aria-label={copy.transaction} title={copy.transaction}
+          aria-haspopup="dialog" onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={20} /></button>}
       </div>
-      {transactions.length === 0 && <p className="empty-inline">{copy.noTransactions}</p>}
-      {transactions.length > 0 && <TransactionList transactions={transactions.slice(0, visibleCount)} {...props} onDeleted={setDeleted} />}
-      <NoticeLine notice={deleted} />
-      {transactions.length > 3 && <button type="button" className="button button-quiet"
-        onClick={() => setVisibleCount(visibleCount === 3 ? 5 : 3)}>{visibleCount === 3 ? preview.previewFive : preview.previewThree}</button>}
-    </section>
-  </>;
+    </div>
+    {!activeAccounts && <div className="empty-inline"><p>{copy.accountHint}</p><Link className="text-link" href={`/${locale}/accounts`}>{shared.goToAccounts}</Link></div>}
+    {!activeInstruments && <div className="empty-inline"><p>{copy.instrumentHint}</p><a className="text-link" href="#investments-instruments">{copy.instruments}</a></div>}
+    {transactions.length === 0 && <p className="empty-inline">{copy.noTransactions}</p>}
+    {transactions.length > 0 && <TransactionList transactions={transactions.slice(0, visibleCount)} {...props} onDeleted={setNotice} />}
+    <NoticeLine notice={notice} />
+    {transactions.length > 3 && <button type="button" className="button button-quiet"
+      onClick={() => setVisibleCount(visibleCount === 3 ? 5 : 3)}>{visibleCount === 3 ? preview.previewFive : preview.previewThree}</button>}
+    {adding && <FormModal title={copy.transaction} titleId="investments-record-title" cancelLabel={shared.cancel} onClose={() => setAdding(false)}>
+      <p className="hint investment-note">{copy.transactionHint}</p>
+      <TransactionForm {...props} onSaved={() => { setAdding(false); setNotice({ kind: "ok", text: copy.transactionSaved }); }} />
+    </FormModal>}
+  </section>;
 }
 
 type InstrumentDraft = { name: string; kind: string; symbol: string | null; isin: string | null };
@@ -276,7 +300,7 @@ function InitialMarketChoice({ locale, listings, pending, error, onSelect, onCan
   </dialog>;
 }
 
-function InstrumentForm({ locale, instrument, onSaved }: { locale: Locale; instrument?: InstrumentDto; onSaved?: () => void }) {
+function InstrumentForm({ locale, instrument, onSaved }: { locale: Locale; instrument?: InstrumentDto; onSaved?: (notice?: NonNullable<Notice>) => void }) {
   const copy = investmentsCopy[locale];
   const shared = cashFlowCopy[locale];
   const action = useInvestmentAction(locale);
@@ -295,10 +319,11 @@ function InstrumentForm({ locale, instrument, onSaved }: { locale: Locale; instr
     setSetup(null);
     formRef.current?.reset();
     const { instrument: added, quoteLookup } = saved.data;
-    action.setNotice(quoteLookup
+    const notice: NonNullable<Notice> = quoteLookup
       ? { kind: "warn", text: copy.instrumentQuoteStatus[quoteLookup] }
-      : { kind: "ok", text: added.market ? copy.instrumentLinked : copy.instrumentSaved });
-    onSaved?.();
+      : { kind: "ok", text: added.market ? copy.instrumentLinked : copy.instrumentSaved };
+    action.setNotice(notice);
+    onSaved?.(notice);
   }
 
   return <><form ref={formRef} aria-label={instrument ? copy.editInstrument : copy.addInstrument} aria-describedby={note}
@@ -447,62 +472,21 @@ function InstrumentRow({ locale, instrument, marketEnabled, ...position }: { loc
 
 export function Instruments({ locale, instruments, marketEnabled, ...position }: { locale: Locale; instruments: InstrumentDto[]; marketEnabled: boolean } & DeletePositionProps) {
   const copy = investmentsCopy[locale];
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
+  const titleId = useId();
   return <section className="card stack-half" aria-labelledby="investments-instruments">
-    <h2 id="investments-instruments">{copy.instruments}</h2>
+    <div className="card-head">
+      <h2 id="investments-instruments">{copy.instruments}</h2>
+      <button className="icon-button" type="button" aria-label={copy.addInstrument} title={copy.addInstrument} aria-haspopup="dialog"
+        onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={20} /></button>
+    </div>
     <p className="hint investment-note">{copy.archiveHint}</p>
-    <InstrumentForm locale={locale} />
+    <NoticeLine notice={notice} />
     {instruments.length === 0 && <p className="empty-inline">{copy.noInstruments}</p>}
     <ul className="rows">{instruments.map((instrument) => <InstrumentRow key={instrument.id} instrument={instrument} locale={locale} marketEnabled={marketEnabled} {...position} />)}</ul>
-  </section>;
-}
-
-export function PriceHistory({ locale, today, instruments, quotes, displayPrice }: { locale: Locale; today: string; instruments: InstrumentDto[]; quotes: Quote[];
-  displayPrice: (value: string) => string }) {
-  const copy = investmentsCopy[locale];
-  const shared = cashFlowCopy[locale];
-  const action = useInvestmentAction(locale);
-  const [visibleCount, setVisibleCount] = useState(25);
-  const names = new Map(instruments.map((instrument) => [instrument.id, instrument.name]));
-  const active = instruments.filter((instrument) => !instrument.archived);
-
-  return <section className="card stack-half" aria-labelledby="investments-prices-title">
-    <h2 id="investments-prices-title">{copy.prices}</h2>
-    {active.length > 0 && <form aria-label={copy.addPrice} onSubmit={async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const data = new FormData(form);
-      const unitPrice = parseUnitPrice(String(data.get("unitPrice") ?? ""));
-      if (unitPrice === null) {
-        action.setNotice({ kind: "error", text: copy.priceError });
-        return;
-      }
-      const saved = await action.run(() => investmentCall("POST", "/quotes", {
-        instrumentId: data.get("instrumentId"), asOf: data.get("asOf"), unitPrice,
-      }), copy.priceSaved);
-      if (saved) form.reset();
-    }}>
-      <div className="form-grid">
-        <Choice label={copy.instrument} name="instrumentId" defaultValue="" required
-          options={[{ value: "", label: copy.select, disabled: true }, ...active.map(({ id, name }) => ({ value: id, label: name }))]} />
-        <Input label={copy.priceDate} name="asOf" {...dateBounds} dateLocale={locale} defaultValue={today} />
-        <Input label={copy.price} name="unitPrice" maxLength={80} {...amountInputProps(locale, parseUnitPrice)} required />
-      </div>
-      <div className="form-actions">
-        <button className="button button-solid" type="submit" disabled={action.pending}>{action.pending ? shared.saving : copy.addPrice}</button>
-      </div>
-    </form>}
-    <NoticeLine notice={action.notice} />
-    {quotes.length === 0 && <p className="empty-inline">{copy.noPrices}</p>}
-    <ul className="rows">{quotes.slice(0, visibleCount).map(({ id, instrumentId, asOf, unitPrice }) => <li key={id} className="investment-item">
-      <div className="investment-row">
-        <div className="row-text"><p>{names.get(instrumentId)}</p><time dateTime={asOf}>{asOf}</time></div>
-        <span className="amount">{displayPrice(unitPrice)}</span>
-        <button type="button" className="button button-quiet" disabled={action.pending}
-          aria-label={`${shared.delete} · ${names.get(instrumentId)} · ${asOf}`}
-          onClick={() => action.run(() => investmentCall("DELETE", `/quotes/${id}`), copy.priceRemoved)}>{shared.delete}</button>
-      </div>
-    </li>)}</ul>
-    {quotes.length > visibleCount && <button type="button" className="button button-quiet"
-      onClick={() => setVisibleCount((count) => count + 25)}>{copy.showMore}</button>}
+    {adding && <FormModal title={copy.addInstrument} titleId={titleId} cancelLabel={cashFlowCopy[locale].cancel} onClose={() => setAdding(false)}>
+      <InstrumentForm locale={locale} onSaved={(saved) => { setAdding(false); setNotice(saved ?? null); }} />
+    </FormModal>}
   </section>;
 }
