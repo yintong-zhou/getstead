@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { Contracts } from "@/server/property/contracts";
 import type { Bills } from "@/server/property/bills";
 import type { Costs, Overview } from "@/server/property/service";
 import { type Locale } from "@/server/locale";
+import { cashFlowCopy } from "../cash-flow/copy";
+import { NoticeLine, type Notice } from "../cash-flow/use-action";
+import { FormModal } from "../form-modal";
 import { propertyCopy } from "./copy";
 import { PropertyContracts } from "./contracts";
 import { LegacyBills } from "./bills";
@@ -95,6 +99,8 @@ export function PropertyView({ locale, data, accounts, costs }: ViewProps) {
   const copy = propertyCopy[locale];
   const active = data.properties.filter((property) => !property.archived);
   const archived = data.properties.filter((property) => property.archived);
+  const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState<Notice>(null);
   return <div className="stack stack-fluid property-view">
     <section className="card hero" aria-labelledby="property-total-title">
       <div className="label-row">
@@ -115,16 +121,23 @@ export function PropertyView({ locale, data, accounts, costs }: ViewProps) {
         <CostFigures locale={locale} row={costs.total} />
       </div>
     </section>}
-    {data.properties.length === 0 ? <p className="card empty-inline">{copy.noProperties}</p>
-      : active.length > 0 && <section className="card"><h2>{copy.propertiesList}</h2><PropertyList locale={locale} properties={active} year={costs.year} today={data.today} /></section>}
+    <section className="card" aria-labelledby="property-list-title">
+      <div className="card-head">
+        <h2 id="property-list-title">{copy.propertiesList}</h2>
+        <button className="icon-button" type="button" aria-label={copy.addProperty} title={copy.addProperty} aria-haspopup="dialog"
+          onClick={() => { setNotice(null); setAdding(true); }}><Icon name="plus" size={20} /></button>
+      </div>
+      <NoticeLine notice={notice} />
+      {data.properties.length === 0 ? <p className="empty-inline">{copy.noProperties}</p>
+        : active.length > 0 && <PropertyList locale={locale} properties={active} year={costs.year} today={data.today} />}
+      {adding && <FormModal title={copy.addProperty} titleId="property-add-title" cancelLabel={cashFlowCopy[locale].cancel} onClose={() => setAdding(false)}>
+        <PropertyForm locale={locale} accounts={accounts} onSaved={() => { setAdding(false); setNotice({ kind: "ok", text: copy.propertySaved }); }} />
+      </FormModal>}
+    </section>
     {archived.length > 0 && <details className="card property-archived">
       <summary>{copy.archivedSection} ({archived.length})<Icon name="chevron" size={18} /></summary>
       <PropertyList locale={locale} properties={archived} year={costs.year} today={data.today} />
     </details>}
-    <section className="card" aria-labelledby="property-add-title">
-      <h2 id="property-add-title">{copy.addProperty}</h2>
-      <PropertyForm locale={locale} accounts={accounts} />
-    </section>
   </div>;
 }
 

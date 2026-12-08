@@ -56,7 +56,7 @@ export function SaveButton({ pending, locale, label }: { pending: boolean; local
 
 // ------------------------------------------------------------------ property
 
-export function PropertyForm({ locale, accounts, property }: { locale: Locale; accounts: AccountDto[]; property?: PropertyRow }) {
+export function PropertyForm({ locale, accounts, property, onSaved }: { locale: Locale; accounts: AccountDto[]; property?: PropertyRow; onSaved?: () => void }) {
   const copy = propertyCopy[locale];
   const shared = cashFlowCopy[locale];
   const action = usePropertyAction(locale);
@@ -74,7 +74,7 @@ export function PropertyForm({ locale, accounts, property }: { locale: Locale; a
       mortgageAccountId: text("mortgage") || null, soldOn: text("soldOn") || null, address: text("address").trim() || null,
     };
     const saved = await action.run(() => property ? propertyCall("PATCH", `/properties/${property.id}`, body) : propertyCall("POST", "/properties", body), copy.propertySaved);
-    if (saved && !property) form.reset();
+    if (saved && !property) { form.reset(); onSaved?.(); }
     // The edit form lives in a collapsible <details>: fold it away once the change is saved.
     if (saved && property) form.closest("details")?.removeAttribute("open");
   }}>

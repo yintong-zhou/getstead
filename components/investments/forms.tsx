@@ -2,8 +2,9 @@
 
 import { DateField } from "../date-field";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
 import { Select } from "../select";
+import { FormModal } from "../form-modal";
 import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { InstrumentDto, InstrumentSetupResult, PortfolioData, TransactionDto } from "@/server/investments/service";
 import type { MarketListing } from "@/server/investments/market-data";
@@ -69,27 +70,6 @@ const dateBounds = { min: "2000-01-01", max: "2100-12-31", required: true } as c
 
 function optionRows(rows: (InstrumentDto | AccountDto)[], archived: string, currentId?: string): Opt[] {
   return rows.map((row) => ({ value: row.id, label: row.name + (row.archived ? ` · ${archived}` : ""), disabled: row.archived && row.id !== currentId }));
-}
-
-/** Modal shell for an "add" form: opened from a button, closed by Esc, a click outside or Cancel. */
-function FormModal({ title, titleId, cancelLabel, onClose, children }: {
-  title: string; titleId: string; cancelLabel: string; onClose: () => void; children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    dialog?.showModal();
-    return () => dialog?.close();
-  }, []);
-  return <dialog ref={ref} className="confirm-dialog account-dialog" aria-labelledby={titleId}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}
-    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="card-head">
-      <h2 id={titleId}>{title}</h2>
-      <button className="button button-quiet" type="button" onClick={onClose}>{cancelLabel}</button>
-    </div>
-    {children}
-  </dialog>;
 }
 
 type TransactionProps = {
