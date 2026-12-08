@@ -47,6 +47,9 @@ function AccountLines({ account, locale }: { account: NetWorthData["perAccount"]
   </>;
 }
 
+/** The check list opens on the latest ones; the rest is one click away. */
+const RECENT_CHECKS = 10;
+
 export function NetWorthView({ locale, data, checks }: { locale: Locale; data: NetWorthData; checks: CheckDto[] }) {
   const copy = netWorthCopy[locale];
   const shared = cashFlowCopy[locale];
@@ -58,6 +61,8 @@ export function NetWorthView({ locale, data, checks }: { locale: Locale; data: N
   const names = new Map(data.perAccount.map((account) => [account.id, account.name]));
   const checkType = data.perAccount.find((account) => account.id === accountId)?.type;
   const investmentCheck = checkType === "BROKERAGE" || checkType === "CRYPTO";
+  const [allChecks, setAllChecks] = useState(false);
+  const shownChecks = allChecks ? checks : checks.slice(0, RECENT_CHECKS);
 
   return (
     <div className="stack stack-fluid worth-view">
@@ -142,7 +147,7 @@ export function NetWorthView({ locale, data, checks }: { locale: Locale; data: N
 
       <section className="card" aria-labelledby="worth-checks-title">
         <h2 id="worth-checks-title">{copy.recent}</h2>
-        {checks.length === 0 ? <p className="empty-inline">{copy.empty}</p> : <ul className="rows">{checks.map((check) => (
+        {checks.length === 0 ? <p className="empty-inline">{copy.empty}</p> : <ul className="rows">{shownChecks.map((check) => (
           <li className="manage-row worth-account" key={check.id}>
             <div className="row-text"><p>{names.get(check.accountId)}</p><time dateTime={check.asOf}>{check.asOf}</time></div>
             <span className="amount">{euros(check.balanceCents, locale)}</span>
@@ -151,6 +156,8 @@ export function NetWorthView({ locale, data, checks }: { locale: Locale; data: N
               onClick={() => action.run(() => call("DELETE", `/balances/${check.id}`, undefined, "/api/net-worth"), copy.removed)}>{shared.delete}</button>
           </li>
         ))}</ul>}
+        {checks.length > RECENT_CHECKS && <button className="button button-quiet" type="button" aria-expanded={allChecks}
+          onClick={() => setAllChecks(!allChecks)}>{allChecks ? copy.showFewerChecks : copy.showAllChecks(checks.length)}</button>}
       </section>
     </div>
   );

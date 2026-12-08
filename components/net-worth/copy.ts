@@ -25,6 +25,8 @@ const en = {
   removed: "Balance check removed. History recalculated.",
   recent: "Latest balance checks",
   empty: "No balance checks yet.",
+  showAllChecks: (count: number) => `Show all ${count}`,
+  showFewerChecks: "Show latest 10",
   amountError: "Enter an amount or calculation that totals zero or more.",
 };
 
@@ -55,6 +57,8 @@ export const netWorthCopy: Record<Locale, typeof en> = {
     removed: "Verifica rimossa. Storico ricalcolato.",
     recent: "Ultime verifiche del saldo",
     empty: "Nessuna verifica del saldo.",
+    showAllChecks: (count: number) => `Mostra tutte (${count})`,
+    showFewerChecks: "Mostra le ultime 10",
     amountError: "Inserisci un importo o un calcolo con un totale pari o superiore a zero.",
   },
 };
