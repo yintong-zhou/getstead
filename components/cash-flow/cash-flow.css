@@ -231,6 +231,10 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 /* Dim the content, not the row: opacity on the <li> would trap the open menu under the next rows. */
 .manage-row.is-archived > :not(.more-actions) { opacity: .7; }
 .manage-row .row-text { flex: 1 1 140px; min-width: 0; }
+/* A row with a trailing control (the "⋯" menu or an institution's toggle) keeps it on the amount's line however long the amount is:
+   the text takes what is left and wraps, instead of a 140px basis pushing the control onto a line of its own. */
+.manage-row:has(> .more-actions) > .row-text, .account-group-head > .row-text { flex: 1 1 0; }
+.manage-row:has(> .more-actions) > .amount, .account-group-head > .amount { flex: 0 0 auto; }
 /* Category kind: the word itself is colored (green income, red expense) so the list scans at a glance. */
 .row-text .meta-positive { color: var(--positive-ink); font-weight: 700; }
 .row-text .meta-negative { color: var(--negative); font-weight: 700; }
