@@ -16,6 +16,7 @@ function memoryStore() {
   const tx: MarketTx = {
     cache: async (key) => cache.get(key) ?? null,
     requestsSince: async (since) => requests.filter((row) => row.at > since).length,
+    searchesSince: async (since) => [...cache].filter(([key, row]) => key.startsWith("yahoo:search:") && row.attemptedAt > since).length,
     throttledSince: async (since) => requests.some((row) => row.throttled && row.at > since),
     addRequest: async (id, when) => { requests.push({ id, at: when, throttled: false }); },
     markAttempt: async (key, when) => { cache.set(key, { attemptedAt: when, payload: cache.get(key)?.payload ?? null }); },
@@ -149,7 +150,23 @@ test("the shared budget counts every attempt in the rolling window, including fa
   assert.equal(calls.length, 16);
 });
 
-test("searches cannot starve quotes: the last 10 requests of the budget are kept for quotes", async () => {
+test("quote refreshes cannot use up the search allowance", async () => {
+  const { api, calls } = market(async () => { throw new Error("offline"); });
+  for (let i = 0; i < 18; i++) await api.marketQuote({ ...listing, symbol: "Q" + i }, now);
+  assert.equal(calls.length, 18);
+  await api.searchMarket("Bending Spoons", now);
+  assert.deepEqual(calls.at(-1), ["search", "Bending Spoons"]);
+});
+
+test("the daily budget caps quotes too", async () => {
+  const { api, calls } = market(async () => { throw new Error("offline"); });
+  for (let i = 0; i < 101; i++) await api.marketQuote({ ...listing, symbol: "Q" + i }, now);
+  assert.equal(calls.length, 100);
+  await api.searchMarket("Example", now);
+  assert.equal(calls.length, 100);
+});
+
+test("searches cannot starve quotes: they have their own daily allowance", async () => {
   const { api, calls } = market(async () => { throw new Error("offline"); });
   for (let i = 0; i < 20; i++) await api.searchMarket("Example " + i, now);
   assert.equal(calls.length, 15);

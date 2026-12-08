@@ -19,9 +19,11 @@ const TTL_MS = 12 * HOUR;
 const PRICE_TTL_MS = 4 * HOUR;
 const EMPTY_TTL_MS = 30 * 60_000;
 const WINDOW_MS = 24 * HOUR;
-const MAX_ATTEMPTS = 25;
-// Searches (user-triggered) may use only the first 15 of the 25 daily requests, so quotes and FX keep a reserve.
+const MAX_ATTEMPTS = 100;
+// Searches (user-triggered) have their own allowance inside the daily budget: at most 15 a day, so quotes and FX keep the
+// rest, and background quote refreshes (about one request per linked symbol every four hours) cannot use it up.
 const SEARCH_MAX_ATTEMPTS = 15;
+const SEARCH_PREFIX = "yahoo:search:";
 const COOLDOWN_MS = 15 * 60_000;
 const KEEP_REQUESTS_MS = 48 * HOUR;
 const MAX_FX_GAP_DAYS = 7;
@@ -31,6 +33,11 @@ const CURRENCY = /^[A-Z]{3}$/;
 export type MarketTx = {
   cache(key: string): Promise<{ attemptedAt: Date; payload: unknown } | null>;
   requestsSince(since: Date): Promise<number>;
+  /**
+   * Search cache rows attempted since then. ponytail: a query repeated after its 12-hour TTL overwrites its row, so a
+   * repeat inside 24 hours counts once; an operation column on the request log would make it exact.
+   */
+  searchesSince(since: Date): Promise<number>;
   throttledSince(since: Date): Promise<boolean>;
   addRequest(id: string, at: Date): Promise<void>;
   /** Upsert the attempt time and keep any existing payload. */
@@ -152,7 +159,9 @@ export function createMarketData(deps: Deps) {
       const ttl = row?.payload == null ? EMPTY_TTL_MS : operation === "search" ? TTL_MS : PRICE_TTL_MS;
       if (row && row.attemptedAt.getTime() > now.getTime() - ttl) return { kind: "fresh", payload: row.payload };
       if (await tx.throttledSince(new Date(now.getTime() - COOLDOWN_MS))) return { kind: "blocked" };
-      if (await tx.requestsSince(new Date(now.getTime() - WINDOW_MS)) >= (operation === "search" ? SEARCH_MAX_ATTEMPTS : MAX_ATTEMPTS)) return { kind: "blocked" };
+      const windowStart = new Date(now.getTime() - WINDOW_MS);
+      if (await tx.requestsSince(windowStart) >= MAX_ATTEMPTS) return { kind: "blocked" };
+      if (operation === "search" && await tx.searchesSince(windowStart) >= SEARCH_MAX_ATTEMPTS) return { kind: "blocked" };
       const requestId = randomUUID();
       await tx.prune(new Date(now.getTime() - KEEP_REQUESTS_MS));
       await tx.addRequest(requestId, now);
@@ -162,7 +171,7 @@ export function createMarketData(deps: Deps) {
   }
 
   async function cached<P>(operation: Operation, value: string, now: Date, parse: Parse<P>): Promise<P | null> {
-    const key = `yahoo:${operation}:${operation === "search" ? value.toLowerCase() : value}`;
+    const key = operation === "search" ? SEARCH_PREFIX + value.toLowerCase() : `yahoo:${operation}:${value}`;
     let reservation: Reservation;
     try { reservation = await reserve(key, now, operation); } catch { return null; }
     if (reservation.kind === "fresh") return parse(reservation.payload);
@@ -238,6 +247,12 @@ function postgresStore(): MarketStore {
         async requestsSince(since) {
           const rows = await client.$queryRaw<{ n: number }[]>`
             SELECT count(*)::int AS n FROM stead_market_requests WHERE attempted_at > ${iso(since)}::timestamptz`;
+          return rows[0]?.n ?? 0;
+        },
+        async searchesSince(since) {
+          const rows = await client.$queryRaw<{ n: number }[]>`
+            SELECT count(*)::int AS n FROM stead_market_cache
+            WHERE starts_with(cache_key, ${SEARCH_PREFIX}) AND attempted_at > ${iso(since)}::timestamptz`;
           return rows[0]?.n ?? 0;
         },
         async throttledSince(since) {
