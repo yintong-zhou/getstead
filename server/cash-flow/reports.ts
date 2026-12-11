@@ -1,7 +1,7 @@
 // Month totals and the six-month trend, computed by calc.ts from the user's own movements.
 
 import { db } from "../auth/database.ts";
-import { SPREAD_MAX_MONTHS, spreadShares, summarize, type CalcMovement } from "./calc.ts";
+import { SPREAD_MAX_MONTHS, monthFlow, spreadShares, summarize, type CalcMovement } from "./calc.ts";
 import { addMonths, fromDate, monthOf, monthStart, toDate, type Month } from "./dates.ts";
 
 export type CalcRow = CalcMovement & { month: Month };
@@ -63,4 +63,9 @@ export async function trend(userId: string, end: Month, count = 6) {
     const { incomeCents, expenseCents } = summarize(rows.filter((row) => row.month === month));
     return { month, incomeCents, expenseCents };
   });
+}
+
+/** Where the month's income went (see `monthFlow`). */
+export async function monthFlowOf(userId: string, month: Month) {
+  return monthFlow(await loadCalcRows(userId, month, month));
 }

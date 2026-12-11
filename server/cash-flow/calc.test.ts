@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  applicableLimit, counts, matchRule, normalizePhrase, spentByCategory, spreadRemaining, spreadShares, suggestFromHistory, summarize, varianceOf,
+  applicableLimit, counts, matchRule, monthFlow, normalizePhrase, spentByCategory, spreadRemaining, spreadShares, suggestFromHistory, summarize, varianceOf,
   type CalcMovement, type HistoryRow, type LimitRow,
 } from "./calc.ts";
 
@@ -157,4 +157,31 @@ test("the suggested refund is the unused part after the close month", () => {
   assert.equal(spreadRemaining(-60_000, "2026-01", 12, "2026-04"), 40_000);
   assert.equal(spreadRemaining(-10_000, "2026-11", 12, "2026-11"), 10_000 - 834);
   assert.equal(spreadRemaining(-10_000, "2026-11", 12, "2027-10"), 0);
+});
+
+test("monthFlow splits income into spending per category, savings and shortfall", () => {
+  const month = [
+    move(320_000, "salary", "INCOME"),
+    move(-72_000, "home", "EXPENSE"),
+    move(-48_000, "food", "EXPENSE"),
+    move(8_000, "food", "EXPENSE"), // refund
+    move(-5_000, null, null),
+    move(-9_000, "paired", "EXPENSE", { paired: true }), // transfer leg: ignored
+  ];
+  const flow = monthFlow(month);
+  assert.deepEqual(flow.categories, [{ categoryId: "home", cents: 72_000 }, { categoryId: "food", cents: 40_000 }]);
+  assert.equal(flow.uncategorizedCents, 5_000);
+  assert.equal(flow.spentCents, 117_000);
+  assert.equal(flow.savingsCents, 203_000);
+  assert.equal(flow.shortfallCents, 0);
+
+  // Spending above income is a shortfall, and categories past the top N are grouped.
+  const over = monthFlow([move(10_000, "salary", "INCOME"), move(-9_000, "a", "EXPENSE"), move(-4_000, "b", "EXPENSE"), move(-1_000, "c", "EXPENSE")], 2);
+  assert.deepEqual(over.categories.map((item) => item.categoryId), ["a", "b"]);
+  assert.equal(over.otherCents, 1_000);
+  assert.equal(over.savingsCents, 0);
+  assert.equal(over.shortfallCents, 4_000);
+
+  // A category with more refunds than purchases is not a flow.
+  assert.equal(monthFlow([move(-1_000, "x", "EXPENSE"), move(5_000, "x", "EXPENSE")]).spentCents, 0);
 });

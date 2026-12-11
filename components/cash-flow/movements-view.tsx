@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent 
 import type { AccountDto, CategoryDto } from "@/server/cash-flow/catalog";
 import { SPREAD_MAX_MONTHS, SPREAD_MIN_MONTHS, spreadRemaining } from "@/server/cash-flow/calc";
 import { FIRST_MONTH, LAST_MONTH, addDays, monthOf, monthStart } from "@/server/cash-flow/dates";
+import type { MonthFlow } from "@/server/cash-flow/calc";
 import type { MovementDto } from "@/server/cash-flow/movements";
 import { type Locale } from "@/server/locale";
 import { addMonths, formatDay, formatMonth } from "../format";
@@ -18,6 +19,7 @@ import { amountInputProps } from "../amount-input";
 import { editableEuros, parseEuros, parseLimit } from "../money";
 import { call } from "./api";
 import { cashFlowCopy, type CashFlowCopy } from "./copy";
+import { FlowReport } from "./flow-report";
 import { currentSuggestion, movementBody, type Suggestion } from "./movement-body";
 import { movementsCopy } from "./movements-copy";
 import { historyHref } from "./movements-query";
@@ -40,6 +42,7 @@ type Props = {
   outgoing: MovementDto[];
   transfers: MovementDto[];
   summary: { incomeCents: number; expenseCents: number; netCents: number };
+  flow: MonthFlow;
   excludeCash: boolean;
   accrualBasis: boolean;
   show: 3 | 5;
@@ -768,6 +771,8 @@ export function MovementsView(props: Props) {
           <Link className="text-link" href={historyHref(locale, { month })}>{extra.historyTitle}</Link>
         </div>
       </section>
+
+      <FlowReport locale={locale} flow={props.flow} categories={categories} />
 
       <div className="flow-columns">
         {previews.map((column) => (

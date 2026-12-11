@@ -20,6 +20,15 @@ const en = {
   recentExpenses: "Recent expenses",
   recentTransfers: "Recent transfers",
 
+  flowTitle: "Monthly flow",
+  flowHint: "Where this month’s income went. Transfers are not counted.",
+  flowEmpty: "No income or spending this month yet.",
+  flowSavings: "Savings",
+  flowShortfall: "Shortfall",
+  flowOther: "Other",
+  flowSummary: (income: string, spent: string) => `Monthly flow: income ${income}, spending ${spent}`,
+  flowHidden: "Monthly flow chart; amounts are hidden",
+
   historyTitle: "Movement history",
   historyIntro: "Every movement, with filters and pages.",
   backToCashFlow: "Back to cash flow",
@@ -67,6 +76,15 @@ export const movementsCopy: Record<Locale, MovementsCopy> = {
     recentIncome: "Entrate recenti",
     recentExpenses: "Uscite recenti",
     recentTransfers: "Giroconti recenti",
+
+    flowTitle: "Flusso del mese",
+    flowHint: "Dove sono andate le entrate del mese. I giroconti non sono conteggiati.",
+    flowEmpty: "Ancora nessuna entrata o uscita in questo mese.",
+    flowSavings: "Risparmio",
+    flowShortfall: "Disavanzo",
+    flowOther: "Altre",
+    flowSummary: (income: string, spent: string) => `Flusso del mese: entrate ${income}, uscite ${spent}`,
+    flowHidden: "Grafico del flusso del mese; importi nascosti",
 
     historyTitle: "Storico movimenti",
     historyIntro: "Tutti i movimenti, con filtri e pagine.",
