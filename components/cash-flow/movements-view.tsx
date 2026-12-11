@@ -11,6 +11,7 @@ import { type Locale } from "@/server/locale";
 import { addMonths, formatDay, formatMonth } from "../format";
 import { categoryIcon } from "../category-icon";
 import { useConfirm } from "../confirm-dialog";
+import { FormModal } from "../form-modal";
 import { Icon } from "../icon";
 import { Select, type SelectGroup } from "../select";
 import { amountInputProps } from "../amount-input";
@@ -83,7 +84,8 @@ function Segmented({ legend, value, options, onChange }: {
 
 // ---- Create -------------------------------------------------------------------------------------
 
-function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pick<Props, "userId" | "locale" | "today" | "accounts" | "categories">) {
+/** The form itself: mounted only while the modal is open, so every opening starts from a clean draft. */
+function MovementForm({ userId, locale, today, accounts, categories: loaded, onSaved }: Pick<Props, "userId" | "locale" | "today" | "accounts" | "categories"> & { onSaved: (text: string) => void }) {
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
   const ids = useId();
@@ -235,23 +237,8 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
 
     if (result) {
       try { localStorage.setItem(`getstead:last-account:${userId}`, accountId); } catch { /* Storage is optional. */ }
-      setAmount("");
-      setDescription("");
-      setRemember("");
-      setArrival("");
-      setManual(null);
-      setSuggestion(null);
+      onSaved(kind === "TRANSFER" ? copy.transferCreated : copy.created);
     }
-  }
-
-  if (active.length === 0) {
-    return (
-      <section id="new" className="card empty-card" aria-labelledby="new-title">
-        <h2 id="new-title">{copy.noAccountsTitle}</h2>
-        <p>{copy.noAccountsBody}</p>
-        <Link className="primary-link" href={`/${locale}/accounts`}>{copy.goToAccounts}</Link>
-      </section>
-    );
   }
 
   const accountSelect = (id: string, value: string, onChange: (value: string) => void, label: string) => (
@@ -262,8 +249,6 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
   );
 
   return (
-    <section id="new" className="card" aria-labelledby="new-title">
-      <h2 id="new-title">{copy.newMovement}</h2>
       <form className="movement-form" onSubmit={submit}>
         <Segmented
           legend={copy.newMovement}
@@ -379,8 +364,27 @@ function NewMovement({ userId, locale, today, accounts, categories: loaded }: Pi
         </div>
         <NoticeLine notice={notice} />
       </form>
-    </section>
   );
+}
+
+/** "+" button and modal for a new movement; without an active account it explains what to do first. */
+function NewMovement(props: Pick<Props, "userId" | "locale" | "today" | "accounts" | "categories"> & { onSaved: (notice: NonNullable<Notice>) => void }) {
+  const { locale, accounts, onSaved } = props;
+  const copy = cashFlowCopy[locale];
+  const [open, setOpen] = useState(false);
+  // The dashboard's "New movement" button links here with #new.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (window.location.hash === "#new") setOpen(true);
+  }, []);
+  if (!accounts.some((account) => !account.archived)) return null;
+  return <>
+    <button className="icon-button" type="button" aria-label={copy.newMovement} title={copy.newMovement} aria-haspopup="dialog"
+      onClick={() => setOpen(true)}><Icon name="plus" size={20} /></button>
+    {open && <FormModal title={copy.newMovement} titleId="new-title" cancelLabel={copy.cancel} onClose={() => setOpen(false)}>
+      <MovementForm {...props} onSaved={(text) => { setOpen(false); onSaved({ kind: "ok", text }); }} />
+    </FormModal>}
+  </>;
 }
 
 // ---- Rows ---------------------------------------------------------------------------------------
@@ -702,7 +706,7 @@ export function MovementsView(props: Props) {
   const { locale, month, today, accounts, categories, incoming, outgoing, transfers, summary, show } = props;
   const copy = cashFlowCopy[locale];
   const extra = movementsCopy[locale];
-  const [deleted, setDeleted] = useState<Notice>(null);
+  const [notice, setNotice] = useState<Notice>(null);
 
   /** The preview length is part of the URL, so it is kept when the month changes. */
   const link = (target: string, rows = show) => `/${locale}/cash-flow?month=${target}${rows === 5 ? "&show=5" : ""}`;
@@ -718,23 +722,32 @@ export function MovementsView(props: Props) {
 
   const list = (rows: MovementDto[]) => (
     <ul className="rows movement-list">{rows.map((movement) => (
-      <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} onDeleted={setDeleted} />
+      <Row key={movement.id} locale={locale} movement={movement} accounts={accounts} categories={categories} today={today} onDeleted={setNotice} />
     ))}</ul>
   );
 
   return (
     <div className="stack cash-flow-view">
-      <NoticeLine notice={deleted} />
-      <NewMovement userId={props.userId} locale={locale} today={today} accounts={accounts} categories={categories} />
+      <NoticeLine notice={notice} />
+      {!accounts.some((account) => !account.archived) && (
+        <section id="new" className="card empty-card" aria-labelledby="new-title">
+          <h2 id="new-title">{copy.noAccountsTitle}</h2>
+          <p>{copy.noAccountsBody}</p>
+          <Link className="primary-link" href={`/${locale}/accounts`}>{copy.goToAccounts}</Link>
+        </section>
+      )}
 
       <section className="card" aria-labelledby="register-title">
         <div className="card-head">
           <h2 id="register-title">{copy.movementList}</h2>
-          <nav className="month-nav" aria-label={copy.month}>
-            <Step href={month > FIRST_MONTH ? link(addMonths(month, -1)) : null} label={copy.previousMonth} direction="previous" disabledLabel={copy.firstMonth} />
-            <time className="month-nav-label" dateTime={month}>{formatMonth(month, locale)}</time>
-            <Step href={month < LAST_MONTH ? link(addMonths(month, 1)) : null} label={copy.nextMonth} direction="next" disabledLabel={copy.lastMonth} />
-          </nav>
+          <div className="card-head-actions">
+            <nav className="month-nav" aria-label={copy.month}>
+              <Step href={month > FIRST_MONTH ? link(addMonths(month, -1)) : null} label={copy.previousMonth} direction="previous" disabledLabel={copy.firstMonth} />
+              <time className="month-nav-label" dateTime={month}>{formatMonth(month, locale)}</time>
+              <Step href={month < LAST_MONTH ? link(addMonths(month, 1)) : null} label={copy.nextMonth} direction="next" disabledLabel={copy.lastMonth} />
+            </nav>
+            <NewMovement userId={props.userId} locale={locale} today={today} accounts={accounts} categories={categories} onSaved={setNotice} />
+          </div>
         </div>
 
         <dl className="stats" aria-label={copy.summary}>
