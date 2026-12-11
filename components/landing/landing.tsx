@@ -42,6 +42,7 @@ export function Landing({ locale, jsonLd }: Props) {
           <Link className="wordmark" href={`/${locale}`} aria-label={copy.nav.home}><BrandMark /><span>getstead</span></Link>
           <nav aria-label={copy.nav.label} className="landing-nav-links">
             <Link className="landing-link" href={`/${other}`} lang={other} hrefLang={other}>{copy.nav.language}</Link>
+            <Link className="landing-link landing-nav-guide" href={`/${locale}/guide`}>{copy.nav.guide}</Link>
             <Link className="landing-link" href={`/${locale}/login`}>{copy.nav.signIn}</Link>
             <a className="landing-button landing-button-small" href="#waitlist">{copy.nav.waitlist}</a>
           </nav>
@@ -146,6 +147,7 @@ export function Landing({ locale, jsonLd }: Props) {
           <div className="wordmark"><BrandMark priority={false} /><span>getstead</span></div>
           <nav aria-label={copy.footer.navigation} className="landing-nav-links">
             <Link className="landing-link" href={`/${locale}/login`}>{copy.nav.signIn}</Link>
+            <Link className="landing-link" href={`/${locale}/guide`}>{copy.nav.guide}</Link>
             <Link className="landing-link" href={`/${locale}/privacy`}>{copy.footer.privacy}</Link>
             <Link className="landing-link" href={`/${other}`} lang={other} hrefLang={other}>{copy.nav.language}</Link>
           </nav>

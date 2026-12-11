@@ -80,6 +80,9 @@
 /* On a phone the hero already holds the action, so the header keeps only the language and sign-in links. */
 .landing-nav .landing-button { display: none; }
 @media (min-width: 640px) { .landing-nav .landing-button { display: inline-flex; } }
+/* The guide link joins the header from 640px too, so a phone header stays on one row; the footer always has it. */
+.landing-nav .landing-nav-guide { display: none; }
+@media (min-width: 640px) { .landing-nav .landing-nav-guide { display: inline-flex; } }
 
 /* ---- Type ---- */
 .landing h1 {

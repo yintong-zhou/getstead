@@ -11,7 +11,7 @@ const en = {
   metaDescription:
     "getstead keeps your budget, net worth, investments and home bills in one private place. You log the movements, it shows where you stand. Join the waitlist.",
   skip: "Skip to content",
-  nav: { label: "Main", signIn: "Sign in", waitlist: "Join the waitlist", language: "Italiano", home: "getstead home" },
+  nav: { label: "Main", signIn: "Sign in", waitlist: "Join the waitlist", language: "Italiano", home: "getstead home", guide: "Guide" },
   hero: {
     title: "Personal finance tracker for budget, investments and home",
     lead: "Add what comes in, what goes out and what you own. getstead shows where you stand, in one private place. You don’t need to link your bank.",
@@ -167,7 +167,7 @@ const it: LandingCopy = {
   metaDescription:
     "getstead tiene in un posto privato budget, patrimonio, investimenti e bollette di casa. Registri i movimenti e vedi a che punto sei. Entra in lista d'attesa.",
   skip: "Vai al contenuto",
-  nav: { label: "Principale", signIn: "Accedi", waitlist: "Entra in lista d'attesa", language: "English", home: "Home di getstead" },
+  nav: { label: "Principale", signIn: "Accedi", waitlist: "Entra in lista d'attesa", language: "English", home: "Home di getstead", guide: "Guida" },
   hero: {
     title: "App per le finanze personali: budget, investimenti e casa",
     lead: "Registra quello che entra, quello che esce e quello che possiedi. getstead ti mostra a che punto sei, in un posto solo e privato. Non serve collegare la banca.",

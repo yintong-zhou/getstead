@@ -62,14 +62,14 @@ UI labels in the text are written exactly as the app shows them, in bold (`**Add
 
 ### Entry points
 1. **Landing:** a "Guide" link in `landing-nav` and in the footer (`components/landing/landing.tsx`, `copy.ts` EN/IT).
-2. **Profile menu:** a "Guide" item in `profile-menu.tsx`. Keep the keyboard roving focus working: the item indices shift (`languageIndex`).
+2. **Profile menu:** a "Guide" item in `profile-menu.tsx`, opening in a new tab like the "?" icon. Keep the keyboard roving focus working: the item indices shift (`languageIndex`).
 3. **"?" icon:** in `AppShell`, next to `action` in `page-title-row`, a link `/${locale}/guide#${topicFor(current)}` in a new tab, with `aria-label` "Guide: <section> (opens in a new tab)". Hidden for admin. Add a `help` icon (a circle with a question mark) to `components/icon.tsx`.
 4. **SEO:** add `"/guide"` to `publicPaths` in `server/seo.ts`; the sitemap picks it up. `robots.ts` already allows it.
 
 ### Topic outline (the copy is written in T4)
 - **Getting started:** what getstead is; create your accounts; record or import your first movements; set a budget; daily use. Privacy and data in short.
 - **Overview:** what the cards and the chart show; the amount-visibility toggle.
-- **Movements:** add, edit, delete; categories; transfers between accounts; filters and history; **CSV/Excel import** (format, columns, duplicates).
+- **Movements:** add, edit, void; categories; transfers between accounts; refunds and spread expenses; filters and history. Verified on 2026-12-11: there is no CSV/Excel import for users (only a private script), so the guide says so in the FAQ, as the home page does.
 - **Budget:** monthly budget per category, how actual spending is counted.
 - **Recurring:** templates, confirm/skip/match an occurrence.
 - **Accounts:** account types, groups, logos, balance check.
