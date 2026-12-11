@@ -375,10 +375,13 @@ function NewMovement(props: Pick<Props, "userId" | "locale" | "today" | "account
   const { locale, accounts, onSaved } = props;
   const copy = cashFlowCopy[locale];
   const [open, setOpen] = useState(false);
-  // The dashboard's "New movement" button links here with #new.
+  // Consume the dashboard shortcut so revisiting or refreshing the page stays closed.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (window.location.hash === "#new") setOpen(true);
+    if (window.location.hash === "#new") {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setOpen(true);
+    }
   }, []);
   if (!accounts.some((account) => !account.archived)) return null;
   return <>
