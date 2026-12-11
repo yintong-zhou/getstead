@@ -200,3 +200,29 @@ export function suggestFromHistory(description: string, kind: CategoryKindName |
   for (const [categoryId, count] of counts) if (count > top) [winner, top] = [categoryId, count];
   return winner;
 }
+
+/** Categories shown individually in the monthly flow; the rest are grouped as "other". */
+export const FLOW_TOP_CATEGORIES = 6;
+
+/**
+ * Where a month's income went: net spending per expense category (largest first), what is left as
+ * savings, or the shortfall when spending exceeds income. Only positive spending is a flow, so a
+ * category whose refunds exceed its purchases is left out and `spentCents` is the sum of what is shown.
+ */
+export function monthFlow(movements: readonly CalcMovement[], top = FLOW_TOP_CATEGORIES) {
+  const { incomeCents, expenseCents } = summarize(movements);
+  const byCategory = spentByCategory(movements);
+  let categorised = 0;
+  for (const cents of byCategory.values()) categorised += cents;
+  const uncategorizedCents = Math.max(0, expenseCents - categorised);
+  const ranked = [...byCategory].filter(([, cents]) => cents > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const categories = ranked.slice(0, top).map(([categoryId, cents]) => ({ categoryId, cents }));
+  const otherCents = ranked.slice(top).reduce((sum, [, cents]) => sum + cents, 0);
+  const spentCents = categories.reduce((sum, item) => sum + item.cents, 0) + otherCents + uncategorizedCents;
+  return {
+    incomeCents, spentCents, categories, otherCents, uncategorizedCents,
+    savingsCents: Math.max(0, incomeCents - spentCents), shortfallCents: Math.max(0, spentCents - incomeCents),
+  };
+}
+
+export type MonthFlow = ReturnType<typeof monthFlow>;

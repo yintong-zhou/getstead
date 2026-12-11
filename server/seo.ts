@@ -2,7 +2,7 @@ import { landingCopy } from "../components/landing/copy.ts";
 import { locales, type Locale } from "./locale.ts";
 
 /** Public pages that search engines may index, as paths after the language segment. */
-export const publicPaths = ["", "/privacy"] as const;
+export const publicPaths = ["", "/privacy", "/guide"] as const;
 
 /** Canonical and hreflang links for a public page; `x-default` points at English. */
 export function landingAlternates(locale: Locale, path: (typeof publicPaths)[number]) {

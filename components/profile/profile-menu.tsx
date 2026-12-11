@@ -23,9 +23,10 @@ export function ProfileMenu({ locale, profile, currentPath, query }: {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const logout = useLogout(locale);
-  // Menu order: profile, settings, language, sign out.
-  const languageIndex = 2;
-  const lastIndex = 3;
+  // Menu order: profile, settings, guide, language, sign out.
+  const guideIndex = 2;
+  const languageIndex = 3;
+  const lastIndex = 4;
 
   function items() { return Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []); }
   function show(index: number) {
@@ -91,6 +92,9 @@ export function ProfileMenu({ locale, profile, currentPath, query }: {
         onFocus={() => setActive(0)} onClick={() => close()}>{copy.title}</Link>
       <Link role="menuitem" tabIndex={active === 1 ? 0 : -1} href={`/${locale}/profile/settings`}
         onFocus={() => setActive(1)} onClick={() => close()}>{copy.settings}</Link>
+      {/* A new tab, like the "?" next to each page title: the app stays as it was. */}
+      <a role="menuitem" tabIndex={active === guideIndex ? 0 : -1} href={`/${locale}/guide`} target="_blank" rel="noopener"
+        aria-label={copy.guideNewTab} onFocus={() => setActive(guideIndex)} onClick={() => close()}>{copy.guide}</a>
       <Link role="menuitem" tabIndex={active === languageIndex ? 0 : -1} href={`/${alternative}${currentPath}${query}`}
         lang={alternative} hrefLang={alternative} onFocus={() => setActive(languageIndex)} onClick={() => close()}>
         {alternative === "it" ? "Italiano" : "English"}

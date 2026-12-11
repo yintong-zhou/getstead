@@ -5,6 +5,7 @@ import type { Profile } from "@/server/profile/service";
 import { ProfileMenu } from "./profile/profile-menu";
 import { adminCopy } from "./admin/copy";
 import { dashboardCopy } from "./dashboard-copy";
+import { guideCopy, topicFor, topicForPath } from "./guide/copy";
 import { BrandMark } from "./brand-mark";
 import { Icon } from "./icon";
 import { PageEnter } from "./page-enter";
@@ -83,6 +84,9 @@ export function AppShell({ locale, current, title, subtitle, action, query = "",
   const marker = (id: Section, path: string) => (id !== current ? undefined : (routePath ?? path) === path ? "page" : "true");
   const tab = admin ? undefined : mobileTabs.find((item) => (item.group as readonly Section[]).includes(current));
   const subs = tab && tab.id in subTabs ? subTabs[tab.id as keyof typeof subTabs] : undefined;
+  // The public guide's topic for this page; none for admin, which the guide leaves out.
+  const helpTopic = admin || current === "admin" || current === "admin-logs" ? undefined
+    : (routePath && topicForPath[routePath]) || topicFor[current];
   const profileMenu = <ProfileMenu locale={locale} profile={profile} currentPath={currentPath} query={query} />;
 
   return (
@@ -124,7 +128,11 @@ export function AppShell({ locale, current, title, subtitle, action, query = "",
           </div>
           <div className="page-title-row">
             <div>
-              <h1>{title}</h1>
+              <div className="page-title-line">
+                <h1>{title}</h1>
+                {helpTopic && <a className="page-help" href={`/${locale}/guide#${helpTopic}`} target="_blank" rel="noopener"
+                  aria-label={guideCopy[locale].helpFor(title)} title={guideCopy[locale].title}><Icon name="help" size={20} /></a>}
+              </div>
               {subtitle && <p className="month-label">{subtitle}</p>}
             </div>
             {action}

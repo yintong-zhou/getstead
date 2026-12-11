@@ -24,6 +24,7 @@ Directives are living documents: improve them as you learn, but ask before creat
 
 - Write all source code, code comments, identifiers, technical documentation, and agent instructions in English.
 - English is the application's primary language. Italian is the secondary language.
+- The public guide (`/guide`, text in `components/guide/copy.ts`) documents every user-facing feature. When you add or change one, update its topic in English and Italian, using the labels the UI shows.
 
 ## Stack
 

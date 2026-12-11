@@ -32,7 +32,7 @@ test("automation routes take a bearer token only, and only the catalog and movem
 
 test("pages read the session through readPageUser, and only profile and admin pages are shared", () => {
   // Public or pre-login pages: no session guard of their own.
-  const open = new Set(["page.tsx", "login/page.tsx", "login/mfa/page.tsx", "privacy/page.tsx"]);
+  const open = new Set(["page.tsx", "login/page.tsx", "login/mfa/page.tsx", "privacy/page.tsx", "guide/page.tsx"]);
   const pages = files("app/[locale]", "page.tsx");
   assert.ok(pages.length > 10);
   for (const { path, source } of pages) {

@@ -10,7 +10,7 @@ import { listAccounts, listCategories } from "@/server/cash-flow/catalog";
 import { getCashReporting } from "@/server/cash-flow/cash-settings";
 import { monthOf, parseMonth, romeToday } from "@/server/cash-flow/dates";
 import { listMovements } from "@/server/cash-flow/movements";
-import { monthSummary } from "@/server/cash-flow/reports";
+import { monthFlowOf, monthSummary } from "@/server/cash-flow/reports";
 import { isLocale } from "@/server/locale";
 
 export const runtime = "nodejs";
@@ -42,16 +42,17 @@ export default async function CashFlowPage({ params, searchParams }: Props) {
 
   let data;
   try {
-    const [accounts, categories, incoming, outgoing, transfers, summary, cashSettings] = await Promise.all([
+    const [accounts, categories, incoming, outgoing, transfers, summary, flow, cashSettings] = await Promise.all([
       listAccounts(user.userId, true),
       listCategories(user.userId, true),
       recent("in"),
       recent("out"),
       recent("transfers"),
       monthSummary(user.userId, month),
+      monthFlowOf(user.userId, month),
       getCashReporting(user.userId),
     ]);
-    data = { accounts, categories, incoming, outgoing, transfers, summary, excludeCash: cashSettings.excludeCash, accrualBasis: cashSettings.accrualBasis };
+    data = { accounts, categories, incoming, outgoing, transfers, summary, flow, excludeCash: cashSettings.excludeCash, accrualBasis: cashSettings.accrualBasis };
   } catch {
     return <UnavailableNotice locale={locale} path="/cash-flow" />;
   }
