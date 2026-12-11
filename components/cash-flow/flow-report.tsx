@@ -54,8 +54,8 @@ export function FlowReport({ locale, flow, categories }: { locale: Locale; flow:
       <h2 id="flow-title">{extra.flowTitle}</h2>
       <p className="hint">{extra.flowHint}</p>
       {empty || hidden ? <p className="empty-inline">{empty ? extra.flowEmpty : extra.flowHidden}</p> : (
-        <div role="img" aria-label={summary}>
-          <SankeyChart data={graphOf(flow, categories, locale)} aspectRatio="2 / 1" margin={{ top: 16, right: 110, bottom: 16, left: 90 }} nodeWidth={10} nodePadding={18}>
+        <div className="overflow-x-auto" role="img" aria-label={summary}>
+          <SankeyChart data={graphOf(flow, categories, locale)} className="min-h-[440px] min-w-[760px]" aspectRatio="2 / 1" margin={{ top: 24, right: 200, bottom: 32, left: 100 }} nodeWidth={10} nodePadding={38}>
             <SankeyLink getNodeColor={(node) => (node as unknown as FlowNode).color} />
             <SankeyNode formatValue={money} getNodeColor={(node) => (node as unknown as FlowNode).color} />
             <SankeyTooltip formatValue={money} />
