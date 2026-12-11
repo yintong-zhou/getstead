@@ -12,3 +12,6 @@ next-env.d.ts
 
 # Local scripts that read real financial exports and write to the real database
 .import-data/
+
+# Python bytecode
+__pycache__/
