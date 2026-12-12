@@ -43,6 +43,39 @@
 
 .movement .data-row { gap: 8px; }
 
+/* Monthly flow chart ------------------------------------------------------------------------- */
+
+.flow-report .card-head .button { min-width: 44px; padding-inline: 8px; }
+.flow-report-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 256px), 1fr));
+  column-gap: 20px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.flow-report-legend > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 6px;
+  border-top: 1px solid var(--glass-hairline);
+}
+.flow-report-legend dt {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.flow-report-legend dd { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.flow-report-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
 /* Previews and history ------------------------------------------------------------------------ */
 
 .preview-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 8px; }

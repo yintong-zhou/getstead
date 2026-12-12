@@ -27,7 +27,7 @@ const en = {
   flowShortfall: "Shortfall",
   flowOther: "Other",
   flowSummary: (income: string, spent: string) => `Monthly flow: income ${income}, spending ${spent}`,
-  flowHidden: "Monthly flow chart; amounts are hidden",
+  flowHidden: "Amounts are hidden. Use the eye button to show the chart.",
 
   historyTitle: "Movement history",
   historyIntro: "Every movement, with filters and pages.",
@@ -84,7 +84,7 @@ export const movementsCopy: Record<Locale, MovementsCopy> = {
     flowShortfall: "Disavanzo",
     flowOther: "Altre",
     flowSummary: (income: string, spent: string) => `Flusso del mese: entrate ${income}, uscite ${spent}`,
-    flowHidden: "Grafico del flusso del mese; importi nascosti",
+    flowHidden: "Gli importi sono nascosti. Usa il pulsante con l’occhio per mostrare il grafico.",
 
     historyTitle: "Storico movimenti",
     historyIntro: "Tutti i movimenti, con filtri e pagine.",
