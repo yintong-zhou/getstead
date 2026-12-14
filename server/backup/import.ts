@@ -7,13 +7,14 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "../../db/generated/client.ts";
 import { db } from "../auth/database.ts";
-import { toDate } from "../cash-flow/dates.ts";
+import { romeToday, toDate } from "../cash-flow/dates.ts";
 import { ApiError } from "../cash-flow/errors.ts";
 import { encryptText } from "../cash-flow/text-crypto.ts";
 import { Reader } from "../cash-flow/validate.ts";
 import { audit, MAX_INSTRUMENTS, MAX_TRANSACTIONS } from "../investments/service.ts";
 import { MAX_BILLS } from "../property/bills.ts";
 import { MAX_PROPERTIES, MAX_VALUATIONS } from "../property/service.ts";
+import { periodsOverlap, validStatementItems, validStatementPeriod } from "../property/statement-calc.ts";
 import { BACKUP_FORMAT, BACKUP_VERSIONS, TABLES, type Field, type TableKey } from "./tables.ts";
 
 type Row = Record<string, unknown>;
@@ -79,7 +80,7 @@ function withoutCustomTypes(data: Row): Row {
 }
 
 /** Checks the file and returns its rows, still keyed by the file's ids. Pure: nothing is read or written. */
-export function parseBackup(input: unknown): BackupRows {
+export function parseBackup(input: unknown, now = new Date()): BackupRows {
   if (!isObject(input)) invalid("format");
   const file = input as Row;
   for (const key of Object.keys(file)) if (!["format", "version", "exportedAt", "data"].includes(key)) invalid(key);
@@ -121,12 +122,12 @@ export function parseBackup(input: unknown): BackupRows {
       });
     }
   }
-  checkRules(rows, ids);
+  checkRules(rows, ids, romeToday(now));
   return rows;
 }
 
 /** Rules the app enforces on every write but the database does not. */
-function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>) {
+function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>, today: string) {
   const accountType = (id: unknown) => ids.accounts.get(id as string)?.type;
 
   const legs = new Map<string, Row[]>();
@@ -168,6 +169,26 @@ function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>) {
     const table = ids.condoTables.get(charge.tableId as string);
     if (table && table.propertyId !== charge.propertyId) invalid(`condoCharges[${index}].tableId`);
   });
+  const items = rows.condoStatementItems.map((item, index) => {
+    const statementId = item.statementId as string, categoryId = item.categoryId as string;
+    if (ids.condoStatements.get(statementId)?.propertyId !== item.propertyId) invalid(`condoStatementItems[${index}].statementId`);
+    if (ids.condoCategories.get(categoryId)?.propertyId !== item.propertyId) invalid(`condoStatementItems[${index}].categoryId`);
+    return { statementId, categoryId, amountCents: item.amountCents as number };
+  });
+  const byStatement = Map.groupBy(items, (item) => item.statementId);
+  const periods = rows.condoStatements.map((row, index) => {
+    const periodStart = row.periodStart as string, periodEnd = row.periodEnd as string;
+    if (!validStatementPeriod(periodStart, periodEnd, today)) invalid(`condoStatements[${index}].periodEnd`);
+    if (!validStatementItems(row.totalCents as number, byStatement.get(row.id as string) ?? [])) invalid(`condoStatements[${index}].totalCents`);
+    return { index, propertyId: row.propertyId as string, periodStart, periodEnd };
+  });
+  // File order follows ids. Only consecutive periods by start date can be the first overlap.
+  for (const history of Map.groupBy(periods, (period) => period.propertyId).values()) {
+    history.sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+    history.forEach((period, i) => {
+      if (i && periodsOverlap(history[i - 1], period)) invalid(`condoStatements[${period.index}].periodStart`);
+    });
+  }
   // The same rules as createBill and linkBill: a paid bill holds one live expense of exactly its total,
   // which no transfer, recurring occurrence or other bill uses.
   const settled = new Set(rows.recurringOccurrences.map((row) => row.movementId).filter((id) => id !== null));

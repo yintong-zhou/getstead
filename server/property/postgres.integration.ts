@@ -20,6 +20,7 @@ import {
   createProperty, createSchedule, createTable, createValuation, deleteSchedule, deleteTable, deleteValuation, getCosts, getOverview,
   listValuations, updateProperty,
 } from "./service.ts";
+import { deleteStatement, getStatementHistory, listCondoCategories, saveCondoCategory, saveStatement } from "./statements.ts";
 
 let admin: PrismaClient;
 before(() => {
@@ -42,6 +43,56 @@ const rejects = (promise: Promise<unknown>, status: number, code?: string) => as
   return failure.status === status && (!code || failure.code === code);
 });
 const movementsOf = (userId: string) => db().movement.count({ where: { userId } });
+
+test("historical statements are private to the property, even when another property uses the same category name", async () => {
+  const { userId, property } = await fixture(), stranger = await fixture();
+  const other = await createProperty(userId, { name: "Other flat", kind: "OTHER" });
+  const propertyId = property.id;
+  const category = await saveCondoCategory(userId, { propertyId, name: "Heating" });
+  const elsewhere = await saveCondoCategory(userId, { propertyId: other.id, name: "Heating" });
+  await rejects(saveCondoCategory(userId, { propertyId, name: " Heating " }), 409, "duplicate_name");
+  await rejects(saveCondoCategory(stranger.userId, { propertyId, name: "Power" }), 404);
+  await rejects(saveCondoCategory(stranger.userId, { archived: true }, category.id), 404);
+  const data = { periodStart: "2021-07-01", periodEnd: "2022-06-30", totalCents: 120_000, adjustmentCents: 10_000,
+    items: [{ categoryId: category.id, amountCents: 120_000 }] };
+  await rejects(saveStatement(stranger.userId, { propertyId, ...data }), 404);
+  await rejects(saveStatement(userId, { propertyId, ...data, items: [{ categoryId: elsewhere.id, amountCents: 120_000 }] }), 422);
+  const statement = await saveStatement(userId, { propertyId, ...data });
+  await rejects(saveStatement(stranger.userId, data, statement.id), 404);
+  await rejects(deleteStatement(stranger.userId, statement.id), 404);
+  assert.deepEqual(await getStatementHistory(stranger.userId, propertyId), { statements: [], categories: [] });
+  assert.deepEqual(await getStatementHistory(userId, other.id), { statements: [], categories: [elsewhere] });
+  assert.deepEqual(await listCondoCategories(stranger.userId, propertyId), []);
+  await assert.rejects(admin.condoStatementItem.create({ data: {
+    userId, propertyId, categoryId: elsewhere.id, statementId: statement.id, amountCents: 100,
+  } }), "the database also rejects cross-property references");
+
+  const archived = await saveCondoCategory(userId, { name: "Heat", archived: true }, category.id);
+  assert.deepEqual(await getStatementHistory(userId, propertyId), { statements: [statement], categories: [archived] });
+  await rejects(saveStatement(userId, { propertyId, ...data, periodStart: "2020-07-01", periodEnd: "2021-06-30" }), 409, "category_archived");
+  const edited = await saveStatement(userId, { ...data, adjustmentCents: -1_000 }, statement.id);
+  await rejects(saveStatement(userId, { ...data, totalCents: 120_001 }, statement.id), 422, "statement_mismatch");
+  assert.deepEqual((await getStatementHistory(userId, propertyId)).statements, [edited]);
+  assert.equal((await getCosts(userId, { year: 2022 })).total.paidTotal, 0);
+  assert.equal(await movementsOf(userId), 0);
+  await deleteStatement(userId, statement.id);
+  assert.equal(await db().condoStatementItem.count({ where: { userId } }), 0);
+  assert.deepEqual(await getStatementHistory(userId, propertyId), { statements: [], categories: [archived] });
+});
+
+test("concurrent saves cannot overlap, adjacent periods work and a failed edit preserves the original", async () => {
+  const { userId, property } = await fixture();
+  const propertyId = property.id;
+  const simple = { periodStart: "2022-01-01", periodEnd: "2022-12-31", totalCents: 50_000, adjustmentCents: 0, items: [] };
+  const results = await Promise.allSettled([1, 2].map(() => saveStatement(userId, { propertyId, ...simple })));
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(results.find((result) => result.status === "rejected")?.reason.code, "statement_overlap");
+  const later = await saveStatement(userId, { propertyId, ...simple, periodStart: "2023-01-01", periodEnd: "2023-12-31" });
+  await rejects(saveStatement(userId, { ...simple, periodStart: "2022-12-01", periodEnd: "2023-11-30" }, later.id), 409, "statement_overlap");
+  const { statements } = await getStatementHistory(userId, propertyId);
+  assert.equal(statements.length, 2);
+  assert.deepEqual(statements[0], later);
+});
 
 test("ownership: another user cannot read or change another property", async () => {
   const a = await fixture(), b = await fixture();

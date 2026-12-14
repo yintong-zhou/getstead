@@ -47,3 +47,20 @@
 .bill-row .pair-panel, .bill-row form { margin-top: 12px; }
 .badge-red { background: color-mix(in srgb, var(--negative-soft) 60%, transparent); color: var(--negative-ink); }
 .property-view .bill-overdue-amount { color: var(--negative-ink); }
+
+.property-head + .hint { margin-top: 8px; }
+.statement-metrics { margin-block: 20px; }
+.statement-metrics > div:first-child { grid-column: 1 / -1; }
+.statement-metrics .cost-strong { font-size: 1.5rem; }
+@container (min-width: 600px) {
+  .statement-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .statement-metrics > div:first-child { grid-column: auto; }
+}
+.statement-filter { width: min(100%, 20rem); margin-block: 12px; }
+.statement-chart { height: clamp(180px, 32cqi, 280px); }
+.statement-toggle { width: 100%; text-align: start; cursor: pointer; }
+.statement-toggle[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.statement-breakdown { padding: 12px; margin-bottom: 12px; background: var(--glass-recessed); border-radius: 12px; }
+.statement-breakdown > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; overflow-wrap: anywhere; }
+.statement-breakdown > div:last-child { padding-top: 8px; border-top: 1px solid var(--glass-hairline); font-weight: 700; }
+.statement-breakdown dd { flex-shrink: 0; max-width: 60%; text-align: end; }

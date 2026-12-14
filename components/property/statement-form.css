@@ -1,0 +1,14 @@
+.statement-form { display: grid; gap: 12px; margin-top: 16px; }
+.account-dialog .statement-form .form-grid, .statement-form .form-actions { margin-top: 0; }
+.statement-form .label-row, .statement-form .property-line > span { min-width: 0; overflow-wrap: anywhere; }
+.statement-form .property-line { padding-block: 0; }
+.statement-form .button:disabled { opacity: .55; cursor: default; }
+.statement-form .statement-summary { padding: 12px; border-radius: 12px; background: var(--glass-recessed); }
+.statement-form .statement-warning { color: var(--negative-ink); }
+.statement-form .statement-success { color: var(--positive-ink); }
+.statement-form [aria-invalid="true"] { outline: 1px solid var(--negative); }
+.statement-form .property-details { margin-top: 0; }
+.statement-form .property-actions .button { padding-inline: 12px; }
+.statement-form .statement-categories { display: grid; gap: 8px; }
+.statement-form .statement-categories .property-line { padding-block: 4px; }
+.statement-form .statement-categories .button { padding-inline: 8px; }

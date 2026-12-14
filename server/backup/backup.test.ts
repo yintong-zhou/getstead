@@ -62,7 +62,7 @@ test("a retired charge can keep the ID of a deleted millesimal table", () => {
 
 test("a backup is rejected before anything is written when the file is wrong", () => {
   rejects((b) => { b.format = "other"; }, "backup_format", "format");
-  rejects((b) => { b.version = 7; }, "backup_version", "version");
+  rejects((b) => { b.version = 8; }, "backup_version", "version");
   rejects((b) => { (b.data.accounts[0] as Record<string, unknown>).extra = 1; }, "validation", "accounts[0].extra");
   rejects((b) => { b.data.movements[0].amountCents = 0; }, "validation", "movements[0].amountCents");
   rejects((b) => { b.data.investmentTransactions[0].quantity = "1e3"; }, "validation", "investmentTransactions[0].quantity");
@@ -131,4 +131,29 @@ test("version 6: an investment account's settlement account may come later in th
   bad((accounts) => { accounts[0].settlementAccountId = ids.savings; }, "validation");
   bad((accounts) => { accounts[0].type = "CHECKING"; }, "validation");
   assert.equal(parseBackup(file()).accounts[1].settlementAccountId, null, "files without the field read as no settlement account");
+});
+
+test("version 7 validates statement periods, property ownership and item totals before restore", () => {
+  const now = new Date(at);
+  const propertyId = ids.checking;
+  const statement = { id: ids.out, propertyId, periodStart: "2023-07-01", periodEnd: "2024-06-30", totalCents: 120_000, adjustmentCents: -10_000 };
+  const item = { id: ids.trade, propertyId, statementId: statement.id, categoryId: ids.food, amountCents: 120_000 };
+  const data = {
+    properties: [propertyId, ids.savings].map((id) => ({ id, name: "Synthetic flat", kind: "RENTAL", ownershipBps: 10_000 })),
+    condoCategories: [{ id: ids.food, propertyId, name: "Synthetic heating", archivedAt: at }],
+    condoStatements: [statement, { ...statement, id: ids.in, propertyId: ids.savings }],
+    condoStatementItems: [item],
+  };
+  const parse = (changes: Partial<typeof data>) => parseBackup({ format: "getstead-backup", version: 7, data: { ...data, ...changes } }, now);
+  const bad = (changes: Partial<typeof data>, field: string) =>
+    assert.throws(() => parse(changes), (error: unknown) => error instanceof ApiError && error.status === 422 && error.field === field);
+  assert.equal(parse({}).condoStatements[0].adjustmentCents, -10_000);
+  assert.deepEqual(parseBackup({ ...file(), version: 6 }).condoStatements, []);
+  bad({ condoStatementItems: [{ ...item, statementId: ids.in }] }, "condoStatementItems[0].statementId");
+  bad({ condoCategories: [{ ...data.condoCategories[0], propertyId: ids.savings }] }, "condoStatementItems[0].categoryId");
+  bad({ condoStatementItems: [{ ...item, amountCents: 119_999 }] }, "condoStatements[0].totalCents");
+  bad({ condoStatementItems: [ids.trade, ids.transfer].map((id) => ({ ...item, id, amountCents: 60_000 })) }, "condoStatements[0].totalCents");
+  bad({ condoStatements: [statement, { ...statement, id: ids.in, periodStart: "2023-06-01", periodEnd: "2024-05-31" }] }, "condoStatements[0].periodStart");
+  bad({ condoStatements: [{ ...statement, periodStart: "2026-01-01", periodEnd: "2026-12-31" }] }, "condoStatements[0].periodEnd");
+  bad({ condoStatements: [{ ...statement, adjustmentCents: 1.5 }] }, "condoStatements[0].adjustmentCents");
 });

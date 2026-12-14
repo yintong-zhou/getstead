@@ -10,9 +10,9 @@ import { MAX_CENTS } from "../cash-flow/money.ts";
 import { addressContext, chargeContext, movementContext, templateContext } from "../cash-flow/text-crypto.ts";
 
 export const BACKUP_FORMAT = "getstead-backup";
-/** Version 6 adds the account settlement account; 5 expense spreads; 4 the account institution. Versions 1 to 5 remain readable. */
-export const BACKUP_VERSION = 6;
-export const BACKUP_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
+/** Version 7 adds condominium statements and per-property categories. Versions 1 to 6 remain readable. */
+export const BACKUP_VERSION = 7;
+export const BACKUP_VERSIONS: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
 
 type Nullable = { nullable?: boolean };
 export type Field =
@@ -47,6 +47,7 @@ const tableKeys = [
   "categories", "transfers", "instruments", "accounts", "balanceChecks", "categoryRules",
   "budgetLimits", "properties", "utilityContracts", "recurringTemplates", "movements", "investmentTransactions", "priceQuotes",
   "marketPriceQuotes", "propertyValuations", "condoTables", "condoSchedules", "recurringOccurrences", "condoCharges", "utilityBills",
+  "condoCategories", "condoStatements", "condoStatementItems",
 ] as const;
 export type TableKey = (typeof tableKeys)[number];
 
@@ -102,6 +103,13 @@ const fields: Record<TableKey, [model: string, Record<string, Field>]> = {
   propertyValuations: ["propertyValuation", { id, propertyId: ref("properties"), asOf: date, valueCents: int(1, 1_000_000_000_000, { big: true }) }],
   condoTables: ["condoTable", { id, propertyId: ref("properties"), label: text(60), unitMillesimi: int(1, 100_000), totalMillesimi: int(1, 100_000) }],
   condoSchedules: ["condoSchedule", { id, propertyId: ref("properties"), templateId: ref("recurringTemplates") }],
+  condoCategories: ["condoCategory", { id, propertyId: ref("properties"), name: text(80), archivedAt: nullableTimestamp }],
+  condoStatements: ["condoStatement", {
+    id, propertyId: ref("properties"), periodStart: date, periodEnd: date, totalCents: int(1, MAX_CENTS), adjustmentCents: int(-MAX_CENTS, MAX_CENTS),
+  }],
+  condoStatementItems: ["condoStatementItem", {
+    id, propertyId: ref("properties"), statementId: ref("condoStatements"), categoryId: ref("condoCategories"), amountCents: int(1, MAX_CENTS),
+  }],
   recurringOccurrences: ["recurringOccurrence", {
     id, templateId: ref("recurringTemplates"), dueDate: date, status: oneOf(OccurrenceStatus), movementId: ref("movements", true), createdAt: timestamp,
   }],

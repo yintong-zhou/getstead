@@ -202,7 +202,7 @@ Condominium: millesimi tables (for example General, Lift) hold your thousandths 
 
 ### Property costs (M4b)
 
-In this phase a property is a cost: only condominium instalments are tracked. The property page and `GET /api/property/costs?year=YYYY[&propertyId=…]` show, per property and in total, for one calendar year (default: the current year in Europe/Rome):
+The property page and `GET /api/property/costs?year=YYYY[&propertyId=…]` show instalment costs per property and in total, for one calendar year (default: the current year in Europe/Rome):
 
 - **Paid**: the movement amounts of confirmed or matched instalments, by booking date. Reopening an instalment unlinks the movement and returns the instalment to the unpaid totals.
 - **Overdue** and **still to come**: instalments of active schedules that Recurring has not resolved, at the schedule amount. Due before today they are overdue (never dropped from the total); from today to 31 December they are still to come. A past year has nothing to come, a future year is all to come.
@@ -215,6 +215,14 @@ Unlinking an instalment schedule (`DELETE /api/property/schedules/:id`) is refus
 APIs (same authenticated, same-origin, no-store wrapper): `GET /api/property`, `GET /api/property/costs`, `POST /api/property/properties`, `PATCH /api/property/properties/:id`, `POST /api/property/valuations`, `PATCH|DELETE /api/property/valuations/:id`, `POST /api/property/tables`, `PATCH|DELETE /api/property/tables/:id`, `POST /api/property/schedules`, `DELETE /api/property/schedules/:id`. The retired charge endpoints return 410 for authorized requests.
 
 Property writes take a per-user advisory lock (key 4) before account and property locks. The archive migration removes the link that prevented deletion of a millesimal table referenced by a historical charge. It preserves historical rows and movements, and backup JSON v1 still exports and restores them. Apply migrations locally unless separately approved, then rerun db/grant-runtime.sql. Runtime access to the historical table is limited to backup and restore reads and inserts.
+
+### Condominium cost history
+
+The property detail shows all completed statements independently of the year selector. Statements record the owner's share and have no effect on recurring payments, account movements or budgets. The final cost is the statement total plus a signed adjustment (debit positive, credit negative). Monthly averages use the inclusive month count. Comparisons require consecutive periods of equal length and percentages require a non-zero base.
+
+`GET /api/property/statements?propertyId=…` returns the statement history and property categories. POST to the collection with `propertyId`, `periodStart` and `periodEnd` (first and last calendar days of whole months), `totalCents`, `adjustmentCents` and `items`. An empty list means simple entry. Otherwise each item has a unique `categoryId` and positive `amountCents`, summing to the pre-adjustment total. PATCH the statement ID with the complete replacement excluding `propertyId`, or DELETE it. Periods cannot overlap within a property.
+
+`GET /api/property/condo-categories?propertyId=…` lists categories including archived ones. POST with `propertyId` and `name`, or PATCH the category ID with `name` or `archived`. Archived categories remain on existing statements. Backup v7 includes statements, items and categories and restores versions 1–6.
 
 ## License
 

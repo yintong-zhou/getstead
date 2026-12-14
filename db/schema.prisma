@@ -565,6 +565,8 @@ model Property {
   tables CondoTable[]
   schedules CondoSchedule[]
   charges CondoCharge[]
+  statements CondoStatement[]
+  condoCategories CondoCategory[]
   bills UtilityBill[]
   contracts UtilityContract[]
 
@@ -619,6 +621,53 @@ model CondoSchedule {
   @@unique([userId, id])
   @@unique([userId, templateId])
   @@map("stead_condo_schedules")
+}
+
+/// The owner's statement for a closed period. Independent of instalments and ledger movements.
+model CondoStatement {
+  id String @id @default(uuid()) @map("statement_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  propertyId String @map("property_id") @db.Uuid
+  periodStart DateTime @map("period_start") @db.Date
+  periodEnd DateTime @map("period_end") @db.Date
+  totalCents Int @map("total_cents")
+  adjustmentCents Int @map("adjustment_cents")
+  property Property @relation(fields: [userId, propertyId], references: [userId, id], onDelete: Restrict)
+  items CondoStatementItem[]
+
+  @@unique([userId, id])
+  @@unique([userId, propertyId, id])
+  @@unique([userId, propertyId, periodStart])
+  @@map("stead_condo_statements")
+}
+
+model CondoCategory {
+  id String @id @default(uuid()) @map("category_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  propertyId String @map("property_id") @db.Uuid
+  name String @db.VarChar(80)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+  property Property @relation(fields: [userId, propertyId], references: [userId, id], onDelete: Restrict)
+  items CondoStatementItem[]
+
+  @@unique([userId, id])
+  @@unique([userId, propertyId, id])
+  @@unique([userId, propertyId, name])
+  @@map("stead_condo_categories")
+}
+
+model CondoStatementItem {
+  id String @id @default(uuid()) @map("item_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  propertyId String @map("property_id") @db.Uuid
+  statementId String @map("statement_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+  amountCents Int @map("amount_cents")
+  statement CondoStatement @relation(fields: [userId, propertyId, statementId], references: [userId, propertyId, id], onDelete: Cascade)
+  category CondoCategory @relation(fields: [userId, propertyId, categoryId], references: [userId, propertyId, id], onDelete: Restrict)
+
+  @@unique([userId, statementId, categoryId])
+  @@map("stead_condo_statement_items")
 }
 
 /// Historical one-off charges retained for backup and restore.

@@ -294,11 +294,15 @@ const en: GuideCopy = {
         {
           id: "condominium",
           title: "Condominium",
-          keywords: ["condo", "millesimi", "instalments", "fees", "costs", "administrator", "assembly"],
+          keywords: ["condo", "millesimi", "instalments", "fees", "costs", "administrator", "assembly", "statement", "history", "adjustment", "categories"],
           blocks: [
             { p: "**Millesimi tables** keep your share of each building table, for example General or Lift. They don’t change net worth." },
             { p: "**Instalments** are the condominium fees. **Add schedule** creates a recurring expense: confirm each instalment in **Recurring** and it is booked once. Include balancing payments and extraordinary works in the instalment amount." },
             { p: "**Condominium costs** sums the year: what is **Paid**, what is **Overdue**, what is **Upcoming** and the **Expected total**. Move between years with the arrows." },
+            { p: "Open a property and choose **Add statement** under **Condominium cost history**. Choose the first and last month of a completed period. It can span two years but cannot overlap another statement for this property. These records leave instalments, transactions and budgets unchanged." },
+            { p: "In **Simple** mode, enter your share before the **Adjustment**. A debit increases the **Final cost** and a credit reduces it. For example, a €1,200 total with a €100 debit gives a final cost of €1,300." },
+            { p: "In **Advanced** mode, use **Manage categories** to create, rename, archive or restore categories for this property. The amounts must add up to the statement total before the adjustment. **Save and add another** keeps the categories and prepares the preceding period with blank amounts." },
+            { p: "Compare final costs or choose a category under **Chart by**. Gaps mark periods without a breakdown. The monthly average uses the latest period’s length. Changes compare consecutive periods of equal length. Expand a statement to review, edit or delete it." },
           ],
         },
         {
@@ -646,11 +650,15 @@ const it: GuideCopy = {
         {
           id: "condominium",
           title: "Condominio",
-          keywords: ["condominio", "millesimi", "rate", "spese", "costi", "amministratore", "assemblea"],
+          keywords: ["condominio", "millesimi", "rate", "spese", "costi", "amministratore", "assemblea", "storico", "rendiconto", "esercizio", "conguaglio", "categorie"],
           blocks: [
             { p: "Le **Tabelle millesimali** conservano la tua quota per ogni tabella dell’edificio, ad esempio Generale o Ascensore. Non cambiano il patrimonio." },
             { p: "Le **Rate** sono le spese condominiali. **Aggiungi piano** crea una spesa ricorrente: conferma ogni rata in **Ricorrenti** e viene registrata una volta sola. Includi conguagli e lavori straordinari nell’importo della rata." },
             { p: "I **Costi condominiali** sommano l’anno: quanto è **Pagato**, quanto è **Scaduto**, quanto è **Da pagare** e il **Totale previsto**. Passa da un anno all’altro con le frecce." },
+            { p: "Apri un immobile e scegli **Aggiungi esercizio** in **Storico spese condominiali**. Seleziona il mese iniziale e quello finale di un esercizio concluso. Può coprire due anni, ma non sovrapporsi a un altro esercizio dello stesso immobile. Lo storico lascia invariati rate, movimenti e budget." },
+            { p: "In modalità **Semplice** inserisci la tua quota prima del **Conguaglio**. Il debito aumenta il **Costo finale** e il credito lo riduce. Ad esempio, con un totale di 1.200 € e un debito di 100 € il costo finale è 1.300 €." },
+            { p: "In modalità **Avanzata** apri **Gestisci categorie** per creare, rinominare, archiviare o ripristinare le categorie dell’immobile. La somma delle voci deve coincidere con il totale prima del conguaglio. **Salva e aggiungi un altro** mantiene le categorie e prepara il periodo precedente con gli importi vuoti." },
+            { p: "Con **Mostra nel grafico** confronti i costi finali o una singola categoria. Gli spazi vuoti indicano esercizi senza ripartizione. La media mensile usa la durata dell’ultimo esercizio. La variazione confronta esercizi consecutivi della stessa durata. Apri un esercizio per consultarlo, modificarlo o eliminarlo." },
           ],
         },
         {

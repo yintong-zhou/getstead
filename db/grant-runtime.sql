@@ -61,6 +61,9 @@ GRANT UPDATE (name, kind, ownership_bps, mortgage_account_id, sold_on, archived_
 GRANT UPDATE (value_cents), DELETE ON public.stead_property_valuations TO stead_auth_app;
 GRANT UPDATE (label, unit_millesimi, total_millesimi), DELETE ON public.stead_condo_tables TO stead_auth_app;
 GRANT DELETE ON public.stead_condo_schedules TO stead_auth_app;
+GRANT SELECT, INSERT, DELETE ON public.stead_condo_statements, public.stead_condo_statement_items TO stead_auth_app;
+GRANT UPDATE (period_start, period_end, total_cents, adjustment_cents) ON public.stead_condo_statements TO stead_auth_app;
+GRANT SELECT, INSERT, UPDATE (name, archived_at) ON public.stead_condo_categories TO stead_auth_app;
 -- Utility bills: editable records; the owner and the property of a bill never change.
 GRANT SELECT, INSERT, DELETE ON public.stead_utility_bills TO stead_auth_app;
 GRANT UPDATE (type, provider, period_start, period_end, due_date, total_cents, raw_material_cents, movement_id)

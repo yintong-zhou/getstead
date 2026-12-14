@@ -45,10 +45,16 @@ function fullBackup() {
   const backup = v1Backup();
   const { id } = backup;
   return {
-    format: backup.format, version: 3, exportedAt: backup.exportedAt,
+    format: backup.format, version: 7, exportedAt: backup.exportedAt,
     data: {
       ...backup.data,
       properties: [{ ...backup.data.properties[0], address: "Via Sintetica 1, 20100 Milano" }],
+      condoCategories: [{ id: id.heat, propertyId: id.flat, name: "Synthetic heating", archivedAt: backup.exportedAt }],
+      condoStatements: [
+        { id: id.simple, propertyId: id.flat, periodStart: "2022-07-01", periodEnd: "2023-06-30", totalCents: 90_000, adjustmentCents: -1_000 },
+        { id: id.detailed, propertyId: id.flat, periodStart: "2023-07-01", periodEnd: "2024-06-30", totalCents: 120_000, adjustmentCents: 10_000 },
+      ],
+      condoStatementItems: [{ id: id.item, propertyId: id.flat, statementId: id.detailed, categoryId: id.heat, amountCents: 120_000 }],
       utilityContracts: [{ id: id.contract, propertyId: id.flat, type: "ELECTRICITY", provider: "Synthetic Power", unitPrice: "0.123456", unit: "kWh", activationDate: "2026-01-01", periodStart: "2026-01-01", periodEnd: "2026-12-31", durationMonths: 12, createdAt: backup.exportedAt }],
       movements: [...backup.data.movements, {
         id: id.power, accountId: id.checking, categoryId: null, bookingDate: "2026-11-18", description: "Synthetic power",
@@ -161,7 +167,11 @@ test("a backup restores every table into a new account and exports back identica
   assert.equal(restored.bills[0].status, "PAID");
   assert.equal((await db().movement.findUniqueOrThrow({ where: { id: restored.bills[0].payment!.movementId } })).userId, target);
   assert.equal((await getOverview(target, now)).properties[0].address, "Via Sintetica 1, 20100 Milano");
-  assert.equal(first.version, 6);
+  assert.equal(first.version, 7);
+  assert.equal(second.data.condoStatements[0].adjustmentCents, -1_000);
+  assert.equal(second.data.condoStatementItems[0].statementId, second.data.condoStatements[1].id);
+  assert.equal(second.data.condoStatementItems[0].categoryId, second.data.condoCategories[0].id);
+  assert.notEqual(second.data.condoCategories[0].id, first.data.condoCategories[0].id);
   assert.deepEqual(first.data.movements.find((row) => row.spreadMonths !== null)?.spreadClosedOn, "2026-12-01", "a spread round-trips");
 });
 
@@ -174,6 +184,7 @@ test("a version 1 backup (no address, no bills) still restores", async () => {
   const exported = await exportBackup(userId);
   assert.equal(exported.data.properties[0].address, null);
   assert.deepEqual(exported.data.utilityBills, []);
+  assert.deepEqual(exported.data.condoStatements, []);
 });
 
 test("backup round trips an archived charge after its millesimal table was deleted", async () => {

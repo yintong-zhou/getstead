@@ -6,6 +6,7 @@ import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { Contracts } from "@/server/property/contracts";
 import type { Bills } from "@/server/property/bills";
 import type { Costs, Overview } from "@/server/property/service";
+import type { StatementHistory } from "@/server/property/statements";
 import { type Locale } from "@/server/locale";
 import { cashFlowCopy } from "../cash-flow/copy";
 import { NoticeLine, type Notice } from "../cash-flow/use-action";
@@ -13,6 +14,7 @@ import { FormModal } from "../form-modal";
 import { propertyCopy } from "./copy";
 import { PropertyContracts } from "./contracts";
 import { LegacyBills } from "./bills";
+import { StatementHistoryCard } from "./statement-history";
 import { PropertyForm, Schedules, Tables, Valuations, type PropertyRow } from "./forms";
 import { ownershipText } from "./numbers";
 import { euros } from "@/components/euros";
@@ -141,7 +143,7 @@ export function PropertyView({ locale, data, accounts, costs }: ViewProps) {
   </div>;
 }
 
-export function PropertyDetail({ locale, property, accounts, today, year, cost, contracts, bills }: { locale: Locale; property: PropertyRow; accounts: AccountDto[]; today: string; year: number; cost?: CostRow; contracts: Contracts; bills: Bills["bills"] }) {
+export function PropertyDetail({ locale, property, accounts, today, year, cost, contracts, bills, history }: { locale: Locale; property: PropertyRow; accounts: AccountDto[]; today: string; year: number; cost?: CostRow; contracts: Contracts; bills: Bills["bills"]; history: StatementHistory }) {
   const copy = propertyCopy[locale];
   return <div className="stack stack-fluid property-view">
     <div className="property-head">
@@ -149,5 +151,6 @@ export function PropertyDetail({ locale, property, accounts, today, year, cost, 
       <YearSelector locale={locale} year={year} path={`/${locale}/property/${property.id}`} />
     </div>
     <PropertyCard locale={locale} property={property} accounts={accounts} today={today} costs={cost} contracts={contracts} bills={bills} />
+    <StatementHistoryCard locale={locale} propertyId={property.id} today={today} history={history} />
   </div>;
 }
