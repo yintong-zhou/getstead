@@ -126,7 +126,7 @@ export function StatementHistoryCard({ locale, history, propertyId, today }: {
                 <button className="button" type="button" aria-haspopup="dialog" disabled={action.pending} onClick={() => setEditing(row)}>{shared.edit}</button>
                 <button className="button button-quiet" type="button" disabled={action.pending} onClick={async () => {
                   if (await confirm(label + " · " + copy.deleteStatement, shared.delete, true)) {
-                    await action.run(() => propertyCall("DELETE", "/statements/" + row.id), copy.statementDeleted);
+                    await action.run(() => propertyCall("DELETE", "/statements/" + row.id, { version: row.version }), copy.statementDeleted);
                   }
                 }}>{shared.delete}</button>
               </div>

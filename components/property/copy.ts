@@ -139,6 +139,8 @@ const en = {
   periodError: "The period must end on or after the day it starts.",
   errors: {
     statement_overlap: "These months overlap another statement for this property.",
+    statement_changed: "This statement has changed. Reload the page and review the latest version before trying again.",
+    statement_item_limit: "Use up to 200 categories per statement.",
     statement_mismatch: "Use each category once and match the statement total exactly.",
     category_archived: "Restore the archived category before using it.",
     duplicate_name: "This property already has a category with that name.",
@@ -302,6 +304,8 @@ export const propertyCopy: Record<Locale, typeof en> = {
     periodError: "Il periodo deve finire il giorno di inizio o dopo.",
     errors: {
       statement_overlap: "I mesi scelti si sovrappongono a un altro esercizio di questo immobile.",
+      statement_changed: "Questo esercizio è cambiato. Ricarica la pagina e controlla la versione aggiornata prima di riprovare.",
+      statement_item_limit: "Puoi usare al massimo 200 categorie per esercizio.",
       statement_mismatch: "Usa ogni categoria una sola volta e verifica che la somma coincida con il totale del rendiconto.",
       category_archived: "Ripristina la categoria archiviata prima di usarla.",
       duplicate_name: "Questo immobile ha già una categoria con questo nome.",

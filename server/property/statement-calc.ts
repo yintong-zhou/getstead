@@ -4,6 +4,9 @@ type Period = { periodStart: string; periodEnd: string };
 type Cost = Period & { totalCents: number; adjustmentCents: number };
 type Item = { categoryId: string; amountCents: number };
 
+// Keep even the largest compact JSON edit within the shared 16 KiB request limit.
+export const MAX_STATEMENT_ITEMS = 200;
+
 export function validStatementPeriod(start: string, end: string, today: string) {
   return !!parseIsoDate(start) && !!parseIsoDate(end) && !!parseMonth(monthOf(start)) && !!parseMonth(monthOf(end))
     && start <= end && end < today && start.endsWith("-01") && addDays(end, 1).endsWith("-01");

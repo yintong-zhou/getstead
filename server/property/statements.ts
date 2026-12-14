@@ -1,11 +1,12 @@
 // Statements describe past costs only. Neither the amounts nor the adjustments book payments.
-import type { CondoCategory, Prisma } from "../../db/generated/client.ts";
+import { createHash } from "node:crypto";
+import type { CondoCategory, CondoStatement, Prisma } from "../../db/generated/client.ts";
 import { db } from "../auth/database.ts";
 import { fromDate, romeToday, toDate } from "../cash-flow/dates.ts";
 import { ApiError, conflict, notFound } from "../cash-flow/errors.ts";
 import { Reader } from "../cash-flow/validate.ts";
 import { lockProperty, write } from "./service.ts";
-import { validStatementItems, validStatementPeriod } from "./statement-calc.ts";
+import { MAX_STATEMENT_ITEMS, validStatementItems, validStatementPeriod } from "./statement-calc.ts";
 
 const categoryDto = ({ id, name, archivedAt }: CondoCategory) => ({ id, name, archived: archivedAt !== null });
 export type CondoCategoryDto = ReturnType<typeof categoryDto>;
@@ -19,18 +20,39 @@ export async function listCondoCategories(userId: string, propertyId: string, tx
   return rows.map(categoryDto);
 }
 
+const statementItemsQuery = (userId: string, propertyId?: string) => ({
+  where: { userId, propertyId }, select: { categoryId: true, amountCents: true },
+});
+
+// The same breakdown can arrive in any order. Hash only the editable state and its identity.
+function statementDto(row: CondoStatement & { items: { categoryId: string; amountCents: number }[] }) {
+  const { id, totalCents, adjustmentCents } = row;
+  const items = row.items.map(({ categoryId, amountCents }) => ({ categoryId, amountCents }))
+    .sort((a, b) => a.categoryId.localeCompare(b.categoryId));
+  const state = { id, periodStart: fromDate(row.periodStart), periodEnd: fromDate(row.periodEnd), totalCents, adjustmentCents, items };
+  const version = createHash("sha256").update(JSON.stringify(state)).digest("hex");
+  return { ...state, version };
+}
+
+// Called only inside write(), after taking the per-user advisory lock.
+async function currentStatement(tx: Prisma.TransactionClient, userId: string, id: string, version: string) {
+  const row = await tx.condoStatement.findUnique({
+    where: { userId_id: { userId, id } }, include: { items: statementItemsQuery(userId) },
+  });
+  if (!row) throw notFound();
+  if (statementDto(row).version !== version) throw conflict("statement_changed");
+  return row;
+}
+
 export async function getStatementHistory(userId: string, propertyId: string) {
   // Read labels and their statement items from the same snapshot during a concurrent save.
   return db().$transaction(async (tx) => {
     const categories = await listCondoCategories(userId, propertyId, tx);
     const rows = await tx.condoStatement.findMany({
       where: { userId, propertyId }, orderBy: { periodStart: "desc" },
-      select: {
-        id: true, periodStart: true, periodEnd: true, totalCents: true, adjustmentCents: true,
-        items: { where: { userId, propertyId }, select: { categoryId: true, amountCents: true }, orderBy: { categoryId: "asc" } },
-      },
+      include: { items: statementItemsQuery(userId, propertyId) },
     });
-    const statements = rows.map((row) => ({ ...row, periodStart: fromDate(row.periodStart), periodEnd: fromDate(row.periodEnd) }));
+    const statements = rows.map(statementDto);
     return { statements, categories };
   }, { isolationLevel: "RepeatableRead" });
 }
@@ -65,6 +87,7 @@ export async function saveCondoCategory(userId: string, input: Record<string, un
 
 function statementItems(input: unknown, totalCents: number) {
   if (!Array.isArray(input)) throw new ApiError(422, "validation", "items");
+  if (input.length > MAX_STATEMENT_ITEMS) throw new ApiError(422, "statement_item_limit", "items");
   const items = input.map((item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new ApiError(422, "validation", "items");
     const reader = new Reader(item);
@@ -86,16 +109,15 @@ export async function saveStatement(userId: string, input: Record<string, unknow
   const periodEnd = reader.date("periodEnd");
   const totalCents = reader.cents("totalCents", true);
   const adjustmentCents = reader.signedCents("adjustmentCents");
+  const version = id ? reader.optionalText("version", 64) : undefined;
   reader.done();
+  if (id && !version) throw new ApiError(422, "validation", "version");
   if (!validStatementPeriod(periodStart, periodEnd, romeToday())) throw new ApiError(422, "validation", "periodEnd");
   const items = statementItems(rawItems, totalCents);
   const data = { periodStart: toDate(periodStart), periodEnd: toDate(periodEnd), totalCents, adjustmentCents };
 
   return write(userId, async (tx) => {
-    const current = id ? await tx.condoStatement.findUnique({
-      where: { userId_id: { userId, id } },
-      select: { propertyId: true, items: { where: { userId }, select: { categoryId: true } } },
-    }) : null;
+    const current = id ? await currentStatement(tx, userId, id, version!) : null;
     const propertyId = current?.propertyId ?? requestedProperty;
     if (!propertyId) throw notFound();
     await lockProperty(tx, userId, propertyId);
@@ -125,16 +147,17 @@ export async function saveStatement(userId: string, input: Record<string, unknow
     if (items.length) await tx.condoStatementItem.createMany({
       data: items.map((item) => ({ userId, propertyId, statementId: row.id, ...item })),
     });
-    return { id: row.id, periodStart, periodEnd, totalCents, adjustmentCents, items };
+    return statementDto({ ...row, items });
   });
 }
 
-export async function deleteStatement(userId: string, id: string) {
+export async function deleteStatement(userId: string, id: string, input: Record<string, unknown>) {
+  const reader = new Reader(input);
+  const version = reader.text("version", 64);
+  reader.done();
   await write(userId, async (tx) => {
-    const where = { userId_id: { userId, id } };
-    const row = await tx.condoStatement.findUnique({ where, select: { propertyId: true } });
-    if (!row) throw notFound();
+    const row = await currentStatement(tx, userId, id, version);
     await lockProperty(tx, userId, row.propertyId);
-    await tx.condoStatement.delete({ where });
+    await tx.condoStatement.delete({ where: { userId_id: { userId, id } } });
   });
 }

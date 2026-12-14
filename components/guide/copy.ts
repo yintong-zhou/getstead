@@ -302,6 +302,7 @@ const en: GuideCopy = {
             { p: "Open a property and choose **Add statement** under **Condominium cost history**. Choose the first and last month of a completed period. It can span two years but cannot overlap another statement for this property. These records leave instalments, transactions and budgets unchanged." },
             { p: "In **Simple** mode, enter your share before the **Adjustment**. A debit increases the **Final cost** and a credit reduces it. For example, a €1,200 total with a €100 debit gives a final cost of €1,300." },
             { p: "In **Advanced** mode, use **Manage categories** to create, rename, archive or restore categories for this property. The amounts must add up to the statement total before the adjustment. **Save and add another** keeps the categories and prepares the preceding period with blank amounts." },
+            { p: "You can enter amounts for up to 200 categories per statement. If another tab changes the statement before you save or delete it, reload the page and review the latest version before trying again." },
             { p: "Compare final costs or choose a category under **Chart by**. Gaps mark periods without a breakdown. The monthly average uses the latest period’s length. Changes compare consecutive periods of equal length. Expand a statement to review, edit or delete it." },
           ],
         },
@@ -349,6 +350,7 @@ const en: GuideCopy = {
             { p: "**Theme**: match your device, light or dark. **Liquid Glass transparency**: from 0% (opaque) to 100%. Both are saved in this browser. **Language**: English or Italian." },
             { p: "**Cash in reports**: **Exclude cash movements** keeps cash accounts out of income, expenses, budgets and trends. Cash balances and net worth still include them." },
             { p: "**Backup**: **Download backup** saves all your data as a JSON file. It is not encrypted, so keep it somewhere safe. **Restore from a backup** works only on an account with no data yet." },
+            { p: "Restore rejects version 7 files with missing condominium history sections and statements with more than 200 categories. Older backups can still be restored without those sections." },
           ],
         },
         {
@@ -658,6 +660,7 @@ const it: GuideCopy = {
             { p: "Apri un immobile e scegli **Aggiungi esercizio** in **Storico spese condominiali**. Seleziona il mese iniziale e quello finale di un esercizio concluso. Può coprire due anni, ma non sovrapporsi a un altro esercizio dello stesso immobile. Lo storico lascia invariati rate, movimenti e budget." },
             { p: "In modalità **Semplice** inserisci la tua quota prima del **Conguaglio**. Il debito aumenta il **Costo finale** e il credito lo riduce. Ad esempio, con un totale di 1.200 € e un debito di 100 € il costo finale è 1.300 €." },
             { p: "In modalità **Avanzata** apri **Gestisci categorie** per creare, rinominare, archiviare o ripristinare le categorie dell’immobile. La somma delle voci deve coincidere con il totale prima del conguaglio. **Salva e aggiungi un altro** mantiene le categorie e prepara il periodo precedente con gli importi vuoti." },
+            { p: "Puoi inserire importi per un massimo di 200 categorie per esercizio. Se un’altra scheda modifica l’esercizio prima che tu lo salvi o lo elimini, ricarica la pagina e controlla la versione aggiornata prima di riprovare." },
             { p: "Con **Mostra nel grafico** confronti i costi finali o una singola categoria. Gli spazi vuoti indicano esercizi senza ripartizione. La media mensile usa la durata dell’ultimo esercizio. La variazione confronta esercizi consecutivi della stessa durata. Apri un esercizio per consultarlo, modificarlo o eliminarlo." },
           ],
         },
@@ -705,6 +708,7 @@ const it: GuideCopy = {
             { p: "**Tema**: come il dispositivo, chiaro o scuro. **Trasparenza Liquid Glass**: da 0% (opaco) a 100%. Entrambi restano salvati in questo browser. **Lingua**: inglese o italiano." },
             { p: "**Contanti nei riepiloghi**: **Escludi i movimenti in contanti** tiene i conti in contanti fuori da entrate, uscite, budget e andamenti. I saldi in contanti e il patrimonio li includono comunque." },
             { p: "**Backup**: **Scarica il backup** salva tutti i tuoi dati in un file JSON. Non è cifrato, quindi conservalo in un posto sicuro. **Ripristina da un backup** funziona solo su un account ancora senza dati." },
+            { p: "Il ripristino rifiuta i file di versione 7 se mancano sezioni dello storico condominiale e gli esercizi con più di 200 categorie. I backup precedenti restano validi anche senza queste sezioni." },
           ],
         },
         {

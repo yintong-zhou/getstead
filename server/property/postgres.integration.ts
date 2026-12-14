@@ -58,8 +58,9 @@ test("historical statements are private to the property, even when another prope
   await rejects(saveStatement(stranger.userId, { propertyId, ...data }), 404);
   await rejects(saveStatement(userId, { propertyId, ...data, items: [{ categoryId: elsewhere.id, amountCents: 120_000 }] }), 422);
   const statement = await saveStatement(userId, { propertyId, ...data });
-  await rejects(saveStatement(stranger.userId, data, statement.id), 404);
-  await rejects(deleteStatement(stranger.userId, statement.id), 404);
+  const version = statement.version;
+  await rejects(saveStatement(stranger.userId, { ...data, version }, statement.id), 404);
+  await rejects(deleteStatement(stranger.userId, statement.id, { version }), 404);
   assert.deepEqual(await getStatementHistory(stranger.userId, propertyId), { statements: [], categories: [] });
   assert.deepEqual(await getStatementHistory(userId, other.id), { statements: [], categories: [elsewhere] });
   assert.deepEqual(await listCondoCategories(stranger.userId, propertyId), []);
@@ -70,14 +71,35 @@ test("historical statements are private to the property, even when another prope
   const archived = await saveCondoCategory(userId, { name: "Heat", archived: true }, category.id);
   assert.deepEqual(await getStatementHistory(userId, propertyId), { statements: [statement], categories: [archived] });
   await rejects(saveStatement(userId, { propertyId, ...data, periodStart: "2020-07-01", periodEnd: "2021-06-30" }), 409, "category_archived");
-  const edited = await saveStatement(userId, { ...data, adjustmentCents: -1_000 }, statement.id);
-  await rejects(saveStatement(userId, { ...data, totalCents: 120_001 }, statement.id), 422, "statement_mismatch");
+  const edited = await saveStatement(userId, { ...data, version, adjustmentCents: -1_000 }, statement.id);
+  assert.notEqual(edited.version, version);
+  await rejects(saveStatement(userId, { ...data, version: edited.version, totalCents: 120_001 }, statement.id), 422, "statement_mismatch");
   assert.deepEqual((await getStatementHistory(userId, propertyId)).statements, [edited]);
   assert.equal((await getCosts(userId, { year: 2022 })).total.paidTotal, 0);
   assert.equal(await movementsOf(userId), 0);
-  await deleteStatement(userId, statement.id);
+  await deleteStatement(userId, statement.id, { version: edited.version });
   assert.equal(await db().condoStatementItem.count({ where: { userId } }), 0);
   assert.deepEqual(await getStatementHistory(userId, propertyId), { statements: [], categories: [archived] });
+});
+
+test("two edits of the same breakdown cannot overwrite each other, including a stale delete", async () => {
+  const { userId, property } = await fixture();
+  const propertyId = property.id;
+  const heat = await saveCondoCategory(userId, { propertyId, name: "Heat" });
+  const lift = await saveCondoCategory(userId, { propertyId, name: "Lift" });
+  const data = { periodStart: "2022-01-01", periodEnd: "2022-12-31", totalCents: 100, adjustmentCents: 0 };
+  const split = (amount: number) => [
+    { categoryId: heat.id, amountCents: amount }, { categoryId: lift.id, amountCents: 100 - amount },
+  ];
+  const { id, version } = await saveStatement(userId, { propertyId, ...data, items: split(50) });
+  const results = await Promise.allSettled([40, 60].map((amount) =>
+    saveStatement(userId, { ...data, version, items: split(amount) }, id)));
+  const winner = results.find((result) => result.status === "fulfilled");
+  assert.ok(winner);
+  assert.equal(results.find((result) => result.status === "rejected")?.reason.code, "statement_changed");
+  await rejects(deleteStatement(userId, id, { version }), 409, "statement_changed");
+  assert.deepEqual((await getStatementHistory(userId, propertyId)).statements, [winner.value]);
+  await deleteStatement(userId, id, { version: winner.value.version });
 });
 
 test("concurrent saves cannot overlap, adjacent periods work and a failed edit preserves the original", async () => {
@@ -88,7 +110,7 @@ test("concurrent saves cannot overlap, adjacent periods work and a failed edit p
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   assert.equal(results.find((result) => result.status === "rejected")?.reason.code, "statement_overlap");
   const later = await saveStatement(userId, { propertyId, ...simple, periodStart: "2023-01-01", periodEnd: "2023-12-31" });
-  await rejects(saveStatement(userId, { ...simple, periodStart: "2022-12-01", periodEnd: "2023-11-30" }, later.id), 409, "statement_overlap");
+  await rejects(saveStatement(userId, { ...simple, version: later.version, periodStart: "2022-12-01", periodEnd: "2023-11-30" }, later.id), 409, "statement_overlap");
   const { statements } = await getStatementHistory(userId, propertyId);
   assert.equal(statements.length, 2);
   assert.deepEqual(statements[0], later);

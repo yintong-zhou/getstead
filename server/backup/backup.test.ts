@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError } from "../cash-flow/errors.ts";
+import { MAX_STATEMENT_ITEMS } from "../property/statement-calc.ts";
 import { parseBackup } from "./import.ts";
 
 // Synthetic data only.
@@ -133,6 +134,19 @@ test("version 6: an investment account's settlement account may come later in th
   assert.equal(parseBackup(file()).accounts[1].settlementAccountId, null, "files without the field read as no settlement account");
 });
 
+test("v7 requires all three history arrays even when empty, older backups may omit them", () => {
+  const history = { condoCategories: [], condoStatements: [], condoStatementItems: [] };
+  for (const key of Object.keys(history)) {
+    const remaining = Object.fromEntries(Object.entries(history).filter(([name]) => name !== key));
+    for (const data of [remaining, { ...history, [key]: null }]) {
+      assert.throws(() => parseBackup({ ...file(), version: 7, data }),
+        { status: 422, code: "backup_statements_incomplete", field: key });
+    }
+  }
+  assert.deepEqual(parseBackup({ ...file(), version: 7, data: history }).condoStatements, []);
+  for (const version of [1, 2, 3, 4, 5, 6]) assert.deepEqual(parseBackup({ ...file(), version }).condoStatementItems, []);
+});
+
 test("version 7 validates statement periods, property ownership and item totals before restore", () => {
   const now = new Date(at);
   const propertyId = ids.checking;
@@ -148,6 +162,17 @@ test("version 7 validates statement periods, property ownership and item totals 
   const bad = (changes: Partial<typeof data>, field: string) =>
     assert.throws(() => parse(changes), (error: unknown) => error instanceof ApiError && error.status === 422 && error.field === field);
   assert.equal(parse({}).condoStatements[0].adjustmentCents, -10_000);
+  const breakdown = (count: number) => {
+    const categories = Array.from({ length: count }, (_, index) => ({
+      ...data.condoCategories[0], id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`, name: `Category ${index}`,
+    }));
+    return {
+      condoStatements: [{ ...statement, totalCents: count }], condoCategories: categories,
+      condoStatementItems: categories.map(({ id }) => ({ ...item, id, categoryId: id, amountCents: 1 })),
+    };
+  };
+  assert.equal(parse(breakdown(MAX_STATEMENT_ITEMS)).condoStatementItems.length, MAX_STATEMENT_ITEMS);
+  assert.throws(() => parse(breakdown(MAX_STATEMENT_ITEMS + 1)), { status: 422, code: "statement_item_limit" });
   assert.deepEqual(parseBackup({ ...file(), version: 6 }).condoStatements, []);
   bad({ condoStatementItems: [{ ...item, statementId: ids.in }] }, "condoStatementItems[0].statementId");
   bad({ condoCategories: [{ ...data.condoCategories[0], propertyId: ids.savings }] }, "condoStatementItems[0].categoryId");

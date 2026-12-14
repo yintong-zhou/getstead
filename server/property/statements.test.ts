@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { saveCondoCategory, saveStatement, statementPropertyId } from "./statements.ts";
+import { MAX_STATEMENT_ITEMS } from "./statement-calc.ts";
+import { deleteStatement, saveCondoCategory, saveStatement, statementPropertyId } from "./statements.ts";
 
 const userId = randomUUID(), propertyId = randomUUID(), categoryId = randomUUID();
 const statement = {
@@ -14,8 +15,22 @@ test("statement endpoints require a property and reject owner or property reassi
   for (const query of ["", "propertyId=x"]) assert.throws(() => statementPropertyId(new URLSearchParams(query)), { status: 422 });
   await assert.rejects(saveStatement(userId, { ...statement, propertyId, userId }), { status: 422, field: "userId" });
   await assert.rejects(saveStatement(userId, { ...statement, propertyId }, randomUUID()), { status: 422, field: "propertyId" });
+  await assert.rejects(saveStatement(userId, statement, randomUUID()), { status: 422, field: "version" });
+  await assert.rejects(deleteStatement(userId, randomUUID(), {}), { status: 422, field: "version" });
   await assert.rejects(saveCondoCategory(userId, { propertyId, name: " " }), { status: 422, field: "name" });
   await assert.rejects(saveCondoCategory(userId, { propertyId, archived: true }, categoryId), { status: 422, field: "propertyId" });
+});
+
+test("the largest compact create and edit requests fit the API body budget", async () => {
+  const item = () => ({ categoryId: randomUUID(), amountCents: 1_000_000_000 });
+  // Even an upper bound using the maximum width of every integer must fit.
+  const body = { ...statement, totalCents: 1_000_000_000, adjustmentCents: -1_000_000_000,
+    items: Array.from({ length: MAX_STATEMENT_ITEMS }, item) };
+  for (const extra of [{ propertyId }, { version: "a".repeat(64) }]) {
+    assert.ok(Buffer.byteLength(JSON.stringify({ ...body, ...extra })) <= 16_384);
+  }
+  await assert.rejects(saveStatement(userId, { ...body, propertyId, items: [...body.items, item()] }),
+    { status: 422, code: "statement_item_limit" });
 });
 
 test("a statement needs whole past months, exact integer cents and an explicit, balanced breakdown", async () => {

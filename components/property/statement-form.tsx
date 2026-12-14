@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { duration, rise } from "@/lib/motion";
 import { addMonths, FIRST_MONTH, monthOf } from "@/server/cash-flow/dates";
 import type { Locale } from "@/server/locale";
-import { finalCost, periodsOverlap } from "@/server/property/statement-calc";
+import { finalCost, MAX_STATEMENT_ITEMS, periodsOverlap } from "@/server/property/statement-calc";
 import type { CondoCategoryDto, Statement, StatementHistory } from "@/server/property/statements";
 import { amountInputProps } from "../amount-input";
 import { call } from "../cash-flow/api";
@@ -111,7 +111,8 @@ export function StatementForm({ locale, propertyId, today, history, statement, o
   const period = statementPeriod(start, end, today);
   const { totalCents, adjustmentCents, items, remainder } = statementAmounts(total, kind, adjustment, advanced ? amounts : {});
   const overlap = period && history.statements.some((row) => row.id !== statement?.id && periodsOverlap(row, period.dates));
-  const valid = period && !overlap && totalCents !== null && adjustmentCents !== null && (!advanced || remainder === 0);
+  const tooManyItems = items !== null && items.length > MAX_STATEMENT_ITEMS;
+  const valid = period && !overlap && !tooManyItems && totalCents !== null && adjustmentCents !== null && (!advanced || remainder === 0);
   const invalid = (total && totalCents === null) || (adjustment && adjustmentCents === null) || !items;
   const money = (label: string, value: string, set: (value: string) => void, required = true) =>
     <Input label={label} {...amountInputProps(locale, parseStatementAmount, set)} required={required} value={value}
@@ -127,7 +128,7 @@ export function StatementForm({ locale, propertyId, today, history, statement, o
         if (!advanced && (statement?.items.length || Object.values(amounts).some((value) => value.trim()))
           && !await confirm(copy.remove, shared.save, true)) return;
         const body = { ...period.dates, totalCents, adjustmentCents, items };
-        const saved = await action.run(() => statement ? propertyCall("PATCH", `/statements/${statement.id}`, body)
+        const saved = await action.run(() => statement ? propertyCall("PATCH", `/statements/${statement.id}`, { ...body, version: statement.version })
           : propertyCall("POST", "/statements", { propertyId, ...body }), copy.saved);
         if (!saved) return;
         if (!another || !period.previous) return onClose(true);
@@ -176,7 +177,8 @@ export function StatementForm({ locale, propertyId, today, history, statement, o
               {visible.map((row) => <div key={row.id}>{money(row.name + (row.archived ? ` · ${shared.archivedSuffix}` : ""),
                 amounts[row.id] ?? "", (value) => setAmounts((draft) => ({ ...draft, [row.id]: value })), false)}</div>)}
             </div> : <p className="hint">{copy.empty}</p>}
-            {remainder !== null && <div role="status" className={remainder === 0 ? "statement-success" : "property-line"}>
+            {tooManyItems && <span role="alert" className="statement-warning">{propertyCopy[locale].errors.statement_item_limit}</span>}
+            {!tooManyItems && remainder !== null && <div role="status" className={remainder === 0 ? "statement-success" : "property-line"}>
               {remainder === 0 ? copy.balanced : <>
                 <span>{remainder > 0 ? copy.remaining : copy.excess}</span>
                 <strong className={remainder < 0 ? "amount statement-warning" : "amount"}>{euros(Math.abs(remainder), locale)}</strong>

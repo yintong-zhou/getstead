@@ -70,6 +70,8 @@ npm ci
 npm run db:migrate
 ```
 
+After a successful deploy, `npm run db:migrate` also regenerates the local Prisma client. Restart any running dev server to load it.
+
 Connect to the `stead` database in `psql` as `stead_auth_owner` and run `\i db/grant-runtime.sql` to grant the app role its permissions. Run it again after every migration: it covers authentication and the cash flow tables (no `DELETE` on movements; accounts and categories can be deleted only while nothing references them, and `UPDATE` only on the columns the services change). The runtime uses `DATABASE_URL`. Prisma Migrate and owner commands use `DATABASE_ADMIN_URL` for administrative access. Keep the administrative URL in the migration or provisioning environment when deploying the app.
 
 ```sh
@@ -220,9 +222,11 @@ Property writes take a per-user advisory lock (key 4) before account and propert
 
 The property detail shows all completed statements independently of the year selector. Statements record the owner's share and have no effect on recurring payments, account movements or budgets. The final cost is the statement total plus a signed adjustment (debit positive, credit negative). Monthly averages use the inclusive month count. Comparisons require consecutive periods of equal length and percentages require a non-zero base.
 
-`GET /api/property/statements?propertyId=…` returns the statement history and property categories. POST to the collection with `propertyId`, `periodStart` and `periodEnd` (first and last calendar days of whole months), `totalCents`, `adjustmentCents` and `items`. An empty list means simple entry. Otherwise each item has a unique `categoryId` and positive `amountCents`, summing to the pre-adjustment total. PATCH the statement ID with the complete replacement excluding `propertyId`, or DELETE it. Periods cannot overlap within a property.
+`GET /api/property/statements?propertyId=…` returns the statement history and property categories. POST to the collection with `propertyId`, `periodStart` and `periodEnd` (first and last calendar days of whole months), `totalCents`, `adjustmentCents` and `items`. An empty list means simple entry. Otherwise up to 200 items have unique `categoryId` values and positive `amountCents`, summing to the pre-adjustment total. Send compact JSON within 16 KiB. Periods cannot overlap within a property.
 
-`GET /api/property/condo-categories?propertyId=…` lists categories including archived ones. POST with `propertyId` and `name`, or PATCH the category ID with `name` or `archived`. Archived categories remain on existing statements. Backup v7 includes statements, items and categories and restores versions 1–6.
+GET, POST and PATCH return an opaque `version` per statement. PATCH the statement ID with the complete replacement excluding `propertyId` and including the original `version`. DELETE requires a JSON body containing only `version`. On 409 `statement_changed`, reload the history and review the current statement before retrying.
+
+`GET /api/property/condo-categories?propertyId=…` lists categories including archived ones. POST with `propertyId` and `name`, or PATCH the category ID with `name` or `archived`. Archived categories remain on existing statements. Backup v7 requires the arrays `condoStatements`, `condoStatementItems` and `condoCategories`, even when empty. Versions 1–6 can omit them. Restore enforces the same 200-item limit per statement.
 
 ## License
 

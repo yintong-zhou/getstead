@@ -14,7 +14,7 @@ import { Reader } from "../cash-flow/validate.ts";
 import { audit, MAX_INSTRUMENTS, MAX_TRANSACTIONS } from "../investments/service.ts";
 import { MAX_BILLS } from "../property/bills.ts";
 import { MAX_PROPERTIES, MAX_VALUATIONS } from "../property/service.ts";
-import { periodsOverlap, validStatementItems, validStatementPeriod } from "../property/statement-calc.ts";
+import { MAX_STATEMENT_ITEMS, periodsOverlap, validStatementItems, validStatementPeriod } from "../property/statement-calc.ts";
 import { BACKUP_FORMAT, BACKUP_VERSIONS, TABLES, type Field, type TableKey } from "./tables.ts";
 
 type Row = Record<string, unknown>;
@@ -88,6 +88,11 @@ export function parseBackup(input: unknown, now = new Date()): BackupRows {
   if (!BACKUP_VERSIONS.includes(file.version as number)) invalid("version", "backup_version");
   if (!isObject(file.data)) invalid("data");
   const data = withoutCustomTypes(file.data as Row);
+  if ((file.version as number) >= 7) {
+    for (const key of ["condoCategories", "condoStatements", "condoStatementItems"]) {
+      if (!Array.isArray(data[key])) invalid(key, "backup_statements_incomplete");
+    }
+  }
   for (const key of Object.keys(data)) if (!TABLES.some((table) => table.key === key)) invalid(`data.${key}`);
 
   const rows = {} as BackupRows;
@@ -179,7 +184,9 @@ function checkRules(rows: BackupRows, ids: Record<TableKey, Map<string, Row>>, t
   const periods = rows.condoStatements.map((row, index) => {
     const periodStart = row.periodStart as string, periodEnd = row.periodEnd as string;
     if (!validStatementPeriod(periodStart, periodEnd, today)) invalid(`condoStatements[${index}].periodEnd`);
-    if (!validStatementItems(row.totalCents as number, byStatement.get(row.id as string) ?? [])) invalid(`condoStatements[${index}].totalCents`);
+    const breakdown = byStatement.get(row.id as string) ?? [];
+    if (breakdown.length > MAX_STATEMENT_ITEMS) invalid(`condoStatements[${index}].items`, "statement_item_limit");
+    if (!validStatementItems(row.totalCents as number, breakdown)) invalid(`condoStatements[${index}].totalCents`);
     return { index, propertyId: row.propertyId as string, periodStart, periodEnd };
   });
   // File order follows ids. Only consecutive periods by start date can be the first overlap.
