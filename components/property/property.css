@@ -9,7 +9,9 @@
 .property-metrics dt { color: var(--muted); font-size: 12px; line-height: 16px; }
 .property-metrics dd { margin-top: 2px; font-weight: 700; }
 .property-block { display: grid; gap: 8px; margin-top: 16px; }
-.property-block form { margin-top: 4px; }
+.property-block-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.property-view .card > h2 + .property-block { margin-top: 12px; }
+.property-view .property-block + .property-block { padding-top: 16px; border-top: 1px solid var(--glass-hairline); }
 .property-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding-block: 8px; overflow-wrap: anywhere; }
 .property-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .property-charge { padding-block: 8px; border-top: 1px solid var(--glass-hairline); }
@@ -64,3 +66,5 @@
 .statement-breakdown > div { display: flex; justify-content: space-between; gap: 12px; padding-block: 4px; overflow-wrap: anywhere; }
 .statement-breakdown > div:last-child { padding-top: 8px; border-top: 1px solid var(--glass-hairline); font-weight: 700; }
 .statement-breakdown dd { flex-shrink: 0; max-width: 60%; text-align: end; }
+.bill-metrics { margin-block: 4px 12px; }
+.bill-swatch { display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; }
