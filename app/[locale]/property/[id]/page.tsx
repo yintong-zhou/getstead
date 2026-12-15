@@ -8,7 +8,7 @@ import { readPageUser } from "@/server/auth/page-access";
 import { listAccounts } from "@/server/cash-flow/catalog";
 import { isUuid } from "@/server/cash-flow/validate";
 import { isLocale } from "@/server/locale";
-import { getBills } from "@/server/property/bills";
+import { getBillHistory } from "@/server/property/bills";
 import { getContracts } from "@/server/property/contracts";
 import { getCosts, getOverview, parseCostQuery } from "@/server/property/service";
 import { getStatementHistory } from "@/server/property/statements";
@@ -39,12 +39,12 @@ export default async function PropertyDetailPage({ params, searchParams }: Props
   let loaded;
   try {
     const [data, accounts, costs, contracts, bills, history] = await Promise.all([
-      getOverview(user.userId), listAccounts(user.userId, true), getCosts(user.userId, costQuery), getContracts(user.userId), getBills(user.userId, costQuery),
+      getOverview(user.userId), listAccounts(user.userId, true), getCosts(user.userId, costQuery), getContracts(user.userId), getBillHistory(user.userId, id.toLowerCase()),
       getStatementHistory(user.userId, id),
     ]);
     const property = data.properties.find((row) => row.id === id.toLowerCase());
     loaded = { property, accounts, history, today: data.today, year: costs.year, cost: costs.properties.find((row) => row.propertyId === property?.id),
-      contracts: contracts.filter((row) => row.propertyId === property?.id), bills: bills.bills.filter((row) => row.propertyId === property?.id) };
+      contracts: contracts.filter((row) => row.propertyId === property?.id), bills };
   } catch {
     return <UnavailableNotice locale={locale} path={`/property/${id}`} />;
   }

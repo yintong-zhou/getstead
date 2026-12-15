@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import type { AccountDto } from "@/server/cash-flow/catalog";
 import type { Contracts } from "@/server/property/contracts";
-import type { Bills } from "@/server/property/bills";
+import type { BillDto } from "@/server/property/bills";
 import type { Costs, Overview } from "@/server/property/service";
 import type { StatementHistory } from "@/server/property/statements";
 import { type Locale } from "@/server/locale";
@@ -13,9 +13,9 @@ import { NoticeLine, type Notice } from "../cash-flow/use-action";
 import { FormModal } from "../form-modal";
 import { propertyCopy } from "./copy";
 import { PropertyContracts } from "./contracts";
-import { LegacyBills } from "./bills";
+import { BillHistory } from "./bills";
 import { StatementHistoryCard } from "./statement-history";
-import { PropertyForm, Schedules, Tables, Valuations, type PropertyRow } from "./forms";
+import { PropertyForm, Schedules, Tables, useFormModal, Valuations, type PropertyRow } from "./forms";
 import { ownershipText } from "./numbers";
 import { euros } from "@/components/euros";
 import { Icon } from "@/components/icon";
@@ -35,45 +35,6 @@ function CostFigures({ locale, row }: { locale: Locale; row: CostRow }) {
     {figure(copy.costsForecast, row.forecastOrdinary)}
     {figure(copy.costsExpected, row.expectedTotal, true)}
   </dl>;
-}
-
-function PropertyCard({ locale, property, accounts, today, costs, contracts, bills }: { locale: Locale; property: PropertyRow; accounts: AccountDto[]; today: string; costs?: CostRow; contracts: Contracts; bills: Bills["bills"] }) {
-  const copy = propertyCopy[locale];
-  const separator = locale === "it" ? "," : ".";
-  const mortgage = accounts.find((account) => account.id === property.mortgageAccountId);
-  const sold = property.soldOn !== null && property.soldOn <= today;
-  return <section className="card property-card" aria-labelledby={`property-${property.id}`}>
-    <div className="property-head">
-      <h2 id={`property-${property.id}`}>{property.name}</h2>
-      <span className="badge badge-blue">{copy.kinds[property.kind]}</span>
-      {sold && <span className="badge badge-amber">{copy.sold}</span>}
-      {property.archived && <span className="badge badge-amber">{copy.archived}</span>}
-    </div>
-    {property.address && <p className="property-address">{property.address}</p>}
-    <dl className="property-metrics">
-      <div><dt>{copy.fullValue}</dt><dd className="amount">{property.valueCents === null ? "–" : euros(property.valueCents, locale)}</dd></div>
-      <div><dt>{copy.ownership}</dt><dd className="amount">{ownershipText(property.ownershipBps, separator)}%</dd></div>
-      <div><dt>{copy.yourShare}</dt><dd className="amount">{euros(property.shareValueCents, locale)}</dd></div>
-      {mortgage && <div><dt>{copy.mortgageDebt}</dt><dd className="amount">{property.debtBalanceCents === null ? "–" : euros(property.debtBalanceCents, locale)}</dd></div>}
-      {property.equityCents !== null && <div><dt>{copy.equity}</dt><dd className="amount">{euros(property.equityCents, locale)}</dd></div>}
-    </dl>
-    <Valuations locale={locale} property={property} today={today} />
-    {costs && <div className="property-block">
-      <div className="label-row"><h4>{copy.costsTitle}</h4><InfoTip text={copy.costsHint} /></div>
-      <CostFigures locale={locale} row={costs} />
-    </div>}
-    <PropertyContracts locale={locale} property={property} contracts={contracts} />
-    <LegacyBills locale={locale} bills={bills} />
-    <details className="property-details">
-      <summary>{copy.condoTitle}<Icon name="chevron" size={18} /></summary>
-      <Tables locale={locale} property={property} />
-      <Schedules locale={locale} property={property} accounts={accounts} today={today} />
-    </details>
-    <details className="property-details">
-      <summary>{copy.editProperty}<Icon name="chevron" size={18} /></summary>
-      <PropertyForm locale={locale} accounts={accounts} property={property} />
-    </details>
-  </section>;
 }
 
 function YearSelector({ locale, year, path }: { locale: Locale; year: number; path: string }) {
@@ -143,14 +104,50 @@ export function PropertyView({ locale, data, accounts, costs }: ViewProps) {
   </div>;
 }
 
-export function PropertyDetail({ locale, property, accounts, today, year, cost, contracts, bills, history }: { locale: Locale; property: PropertyRow; accounts: AccountDto[]; today: string; year: number; cost?: CostRow; contracts: Contracts; bills: Bills["bills"]; history: StatementHistory }) {
+export function PropertyDetail({ locale, property, accounts, today, year, cost, contracts, bills, history }: { locale: Locale; property: PropertyRow; accounts: AccountDto[]; today: string; year: number; cost?: CostRow; contracts: Contracts; bills: BillDto[]; history: StatementHistory }) {
   const copy = propertyCopy[locale];
+  const separator = locale === "it" ? "," : ".";
+  const mortgage = accounts.find((account) => account.id === property.mortgageAccountId);
+  const sold = property.soldOn !== null && property.soldOn <= today;
+  const settings = useFormModal(locale, copy.editProperty, (saved) => <PropertyForm locale={locale} accounts={accounts} property={property} onSaved={saved} />);
   return <div className="stack stack-fluid property-view">
     <div className="property-head">
       <Link className="button button-quiet" href={`/${locale}/property?year=${year}`}><Icon name="chevronLeft" size={18} />{copy.backToProperties}</Link>
       <YearSelector locale={locale} year={year} path={`/${locale}/property/${property.id}`} />
     </div>
-    <PropertyCard locale={locale} property={property} accounts={accounts} today={today} costs={cost} contracts={contracts} bills={bills} />
+    <section className="card" aria-labelledby="property-summary-title">
+      <div className="property-head">
+        <h2 id="property-summary-title">{property.name}</h2>
+        <span className="badge badge-blue">{copy.kinds[property.kind]}</span>
+        {sold && <span className="badge badge-amber">{copy.sold}</span>}
+        {property.archived && <span className="badge badge-amber">{copy.archived}</span>}
+        <button className="button button-quiet" type="button" aria-haspopup="dialog" onClick={settings.show}>{copy.edit}</button>
+      </div>
+      {property.address && <p className="property-address">{property.address}</p>}
+      <dl className="property-metrics">
+        <div><dt>{copy.fullValue}</dt><dd className="amount">{property.valueCents === null ? "–" : euros(property.valueCents, locale)}</dd></div>
+        <div><dt>{copy.ownership}</dt><dd className="amount">{ownershipText(property.ownershipBps, separator)}%</dd></div>
+        <div><dt>{copy.yourShare}</dt><dd className="amount">{euros(property.shareValueCents, locale)}</dd></div>
+        {mortgage && <div><dt>{copy.mortgageDebt}</dt><dd className="amount">{property.debtBalanceCents === null ? "–" : euros(property.debtBalanceCents, locale)}</dd></div>}
+        {property.equityCents !== null && <div><dt>{copy.equity}</dt><dd className="amount">{euros(property.equityCents, locale)}</dd></div>}
+      </dl>
+      <Valuations locale={locale} property={property} today={today} />
+      {settings.view}
+    </section>
+    <section className="card" aria-labelledby="property-condo-title">
+      <h2 id="property-condo-title">{copy.condoTitle}</h2>
+      {cost && <div className="property-block">
+        <div className="label-row"><h3>{copy.costsTitle} · {year}</h3><InfoTip text={copy.costsHint} /></div>
+        <CostFigures locale={locale} row={cost} />
+      </div>}
+      <Schedules locale={locale} property={property} accounts={accounts} today={today} />
+      <Tables locale={locale} property={property} />
+    </section>
     <StatementHistoryCard locale={locale} propertyId={property.id} today={today} history={history} />
+    <section className="card" aria-labelledby="property-utilities-title">
+      <h2 id="property-utilities-title">{copy.utilitiesTitle}</h2>
+      <PropertyContracts locale={locale} property={property} contracts={contracts} />
+      <BillHistory locale={locale} property={property} bills={bills} year={year} today={today} />
+    </section>
   </div>;
 }

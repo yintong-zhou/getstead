@@ -220,3 +220,12 @@ export async function getBills(userId: string, query: { year: number }, now = ne
   };
 }
 export type Bills = Awaited<ReturnType<typeof getBills>>;
+
+/** Every bill of one property, newest period first: the property page shows them as a history. */
+export async function getBillHistory(userId: string, propertyId: string, now = new Date()) {
+  const rows = await db().utilityBill.findMany({
+    where: { userId, propertyId }, include: billInclude,
+    orderBy: [{ periodEnd: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+  });
+  return rows.map((row) => billDto(row, romeToday(now)));
+}
