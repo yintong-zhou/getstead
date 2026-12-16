@@ -15,6 +15,10 @@ import { getNetWorth } from "../net-worth/service.ts";
 import { getBills } from "../property/bills.ts";
 import { getOverview } from "../property/service.ts";
 import { exportBackup } from "./export.ts";
+import { downloadBackup } from "./download.ts";
+import { decryptBackup } from "../../lib/backup-crypto.ts";
+import { hashPassword } from "../auth/crypto.ts";
+import { signIn, signOut } from "../auth/service.ts";
 import { importBackup } from "./import.ts";
 import { TABLES } from "./tables.ts";
 
@@ -143,6 +147,28 @@ function normalize(backup: Awaited<ReturnType<typeof exportBackup>>) {
 async function rejectsApi(promise: Promise<unknown>, status: number, code: string) {
   await assert.rejects(promise, (error) => error instanceof ApiError && error.status === status && error.code === code);
 }
+
+test("each encrypted download requires an active session, current password and separate passphrase", async () => {
+  const currentPassword = "synthetic account password";
+  const passphrase = "synthetic file passphrase";
+  const id = await newUser();
+  const { email } = await admin.user.update({
+    where: { id }, data: { passwordHash: await hashPassword(currentPassword) }, select: { email: true },
+  });
+  const login = await signIn(email, currentPassword);
+  assert.equal(login.status, "ok");
+  const download = (input: Record<string, unknown>) => downloadBackup(id, login.token, input);
+  await assert.rejects(download({ passphrase }), { code: "validation" });
+  await assert.rejects(download({ currentPassword: "wrong", passphrase }), { code: "invalid" });
+  await assert.rejects(download({ currentPassword, passphrase: currentPassword }), { code: "backup_passphrase" });
+  await importBackup(id, fullBackup());
+  const file = await download({ currentPassword, passphrase });
+  const restored = JSON.parse(new TextDecoder().decode(await decryptBackup(file.buffer, passphrase)));
+  assert.equal(restored.data.condoCharges[0].title, "Synthetic balancing");
+  await importBackup(await newUser(), restored);
+  await signOut(login.token, undefined);
+  await assert.rejects(download({ currentPassword, passphrase }), { code: "unauthenticated" });
+});
 
 test("a backup restores every table into a new account and exports back identically", async () => {
   const [source, target] = [await newUser(), await newUser()];

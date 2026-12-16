@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>getstead · Offline backup</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; padding: 6vh 16px; background: #f5f6fa; color: #0f172a; font: 16px/1.5 "Plus Jakarta Sans", system-ui, sans-serif }
+main { margin: auto; max-width: 500px; background: white; border: 1px solid #e2e8f0; border-radius: 20px; padding: clamp(20px,5vw,36px) }
+header { display: flex; justify-content: space-between; align-items: center; color: #2f5bea; font-size: 19px }
+h1 { font-size: 25px; line-height: 1.25; margin: 28px 0 10px }
+p { color: #536277; margin: 0 0 20px }
+label { display: block; font-size: 14px; font-weight: 600 }
+input,button,select { color: inherit; background: white; font: inherit; border: 1px solid #536277; border-radius: 10px; padding: 10px }
+select { font-size: 14px; color: #1b2b5e }
+input,button { width: 100%; margin: 6px 0 18px; min-height: 46px }
+button { background: #2f5bea; border: none; color: white; font-weight: 700; cursor: pointer }
+button:disabled { opacity: .65; cursor: wait }
+aside { padding: 14px; border-radius: 10px; color: #1b2b5e; background: #e3eafd; font-size: 14px }
+output:not(:empty) { display: block; margin-bottom: 16px }
+</style>
+</head>
+<body>
+<main>
+<header><strong>getstead</strong>
+<select id="locale" aria-label="Language / Lingua"><option value="en">English</option><option value="it">Italiano</option></select>
+</header>
+<h1 id="title"></h1>
+<p id="intro"></p>
+<form autocomplete="off">
+<label id="fileLabel" for="file"></label>
+<input id="file" type="file" accept=".stead" required>
+<label id="phraseLabel" for="phrase"></label>
+<input id="phrase" type="password" autocomplete="off" required>
+<button id="save" type="submit"></button>
+<output id="message" role="status"></output>
+</form>
+<aside id="warning"></aside>
+<noscript>Enable JavaScript to decrypt locally. Abilita JavaScript per decifrare il file in locale.</noscript>
+</main>
+<script>
+// GETSTEAD1 is independent of the inner JSON schema. Authenticate the full header before saving.
+async function unlock(bytes, phrase) {
+  const magic = new TextEncoder().encode("GETSTEAD1");
+  if (bytes.length < 53 || bytes.length > 4000053 || !magic.every((b, i) => bytes[i] === b)) {
+    throw new Error("Unsupported backup");
+  }
+  const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(phrase), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({
+    name: "PBKDF2", hash: "SHA-256", iterations: 600000, salt: bytes.subarray(9, 25)
+  }, material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  return crypto.subtle.decrypt({
+    name: "AES-GCM", iv: bytes.subarray(25, 37), additionalData: bytes.subarray(0, 37)
+  }, key, bytes.subarray(37));
+}
+</script>
+<script>
+const copy = {
+  en: {
+    title: "Decrypt a backup offline", intro: "Choose your .stead file and enter the passphrase you set when you exported it. Everything stays on this device.",
+    fileLabel: "Encrypted backup", phraseLabel: "Backup passphrase", save: "Decrypt and download JSON",
+    warning: "The downloaded JSON contains your financial data in plain text. Keep it in a secure location.",
+    failed: "Check the passphrase and make sure the file is a complete .stead backup.",
+    unsupported: "Open this file in a recent browser with Web Crypto support.",
+    success: "JSON ready. Check your browser’s downloads."
+  },
+  it: {
+    title: "Decifra un backup offline", intro: "Scegli il file .stead e inserisci la frase segreta impostata durante l’esportazione. Tutti i dati restano su questo dispositivo.",
+    fileLabel: "Backup cifrato", phraseLabel: "Frase segreta del backup", save: "Decifra e scarica il JSON",
+    warning: "Il JSON scaricato contiene i tuoi dati finanziari in chiaro. Conservalo in un luogo sicuro.",
+    failed: "Controlla la frase segreta e verifica che il file .stead sia integro.",
+    unsupported: "Apri questo file in un browser aggiornato con supporto Web Crypto.",
+    success: "JSON pronto. Controlla i download del browser."
+  }
+};
+const el = id => document.getElementById(id);
+const locale = el("locale");
+locale.value = navigator.language.startsWith("it") ? "it" : "en";
+function translate() {
+  document.documentElement.lang = locale.value;
+  for (const id of ["title", "intro", "fileLabel", "phraseLabel", "save", "warning"]) {
+    el(id).textContent = copy[locale.value][id];
+  }
+  el("message").textContent = "";
+}
+locale.onchange = translate;
+translate();
+document.querySelector("form").onsubmit = async event => {
+  event.preventDefault();
+  const file = el("file").files[0];
+  const text = copy[locale.value];
+  if (!globalThis.crypto?.subtle) {
+    el("message").textContent = text.unsupported;
+    return;
+  }
+  el("save").disabled = true;
+  el("message").textContent = "";
+  try {
+    if (!file || file.size > 4000053) throw new Error("Invalid size");
+    const plain = await unlock(new Uint8Array(await file.arrayBuffer()), el("phrase").value);
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([plain], { type: "application/json" }));
+    link.download = file.name.replace(/\.stead$/i, "") + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    el("message").textContent = text.success;
+  } catch {
+    el("message").textContent = text.failed;
+  } finally {
+    el("phrase").value = "";
+    el("save").disabled = false;
+  }
+};
+</script>
+</body>
+</html>
