@@ -53,12 +53,12 @@ export const days = (locale: Locale) => (locale === "it" ? { today: "Oggi", yest
 /** Sentinel option value: it opens the new-category popover instead of choosing a category. */
 const NEW_CATEGORY = "__new__";
 
-function categoryGroups({ copy, categories, current, only, newLabel }: {
-  copy: CashFlowCopy; categories: CategoryDto[]; current?: string | null; only?: "EXPENSE"; newLabel?: string;
+function categoryGroups({ copy, categories, current, only, required, newLabel }: {
+  copy: CashFlowCopy; categories: CategoryDto[]; current?: string | null; only?: CategoryDto["kind"]; required?: boolean; newLabel?: string;
 }): SelectGroup[] {
   const usable = categories.filter((category) => (!category.archived || category.id === current) && (!only || category.kind === only));
   return [
-    { label: "", options: [...(newLabel ? [{ value: NEW_CATEGORY, label: newLabel, pinned: true }] : []), { value: "", label: only ? "—" : copy.noCategory }] },
+    { label: "", options: [...(newLabel ? [{ value: NEW_CATEGORY, label: newLabel, pinned: true }] : []), { value: "", label: required ? "—" : copy.noCategory }] },
     ...(only ? ([only] as const) : (["EXPENSE", "INCOME"] as const)).map((kind) => ({
       label: copy.kinds[kind],
       options: usable.filter((category) => category.kind === kind).map((category) => ({
@@ -112,7 +112,6 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
   const [added, setAdded] = useState<CategoryDto[]>([]);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
-  const [newKind, setNewKind] = useState<"EXPENSE" | "INCOME" | null>(null);
   const nameInput = useRef<HTMLInputElement>(null);
   const categoryPopover = useRef<HTMLDivElement>(null);
   const restoredUser = useRef<string | null>(null);
@@ -154,7 +153,6 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
         || document.getElementById(`${ids}category`)?.contains(event.target) || event.target.closest(".select-popup")) return;
       setCreating(false);
       setNewName("");
-      setNewKind(null);
       setCreateNotice(null);
     }
     document.addEventListener("pointerdown", dismissOutside);
@@ -170,20 +168,21 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
     ? chosenTo
     : active.find((account) => account.id !== accountId)?.id ?? "";
   const refund = kind === "REFUND";
-  const expenseIds = new Set(categories.filter((category) => category.kind === "EXPENSE" && !category.archived).map((category) => category.id));
+  // Only categories of the movement's kind are offered: an income is filed under an income
+  // category, an expense or a refund under an expense category.
+  const categoryKind = (of: Kind) => (of === "INCOME" ? "INCOME" : "EXPENSE");
+  const createKind = categoryKind(kind);
+  const usableIds = (of: Kind) => new Set(categories.filter((category) => category.kind === categoryKind(of) && !category.archived).map((category) => category.id));
   const fresh = kind === "TRANSFER" ? null : currentSuggestion(suggestion, description);
-  // A refund must be filed under an expense category, so only such a suggestion is offered for it.
-  const suggested = fresh && (!refund || expenseIds.has(fresh)) ? fresh : null;
+  const suggested = fresh && usableIds(kind).has(fresh) ? fresh : null;
   const touched = manual !== null;
   const categoryId = manual ?? suggested ?? "";
-  // The new category defaults to the movement's kind; a refund can only be filed under an expense category.
-  const createKind = refund ? "EXPENSE" : newKind ?? (kind === "INCOME" ? "INCOME" : "EXPENSE");
 
   function changeKind(next: Kind) {
     setKind(next);
     // The suggestion depends on the kind; drop the old one until the new lookup answers.
     setSuggestion(null);
-    if (next === "REFUND" && manual && !expenseIds.has(manual)) setManual(null);
+    if (manual && !usableIds(next).has(manual)) setManual(null);
     if (next === "TRANSFER") setCreating(false);
   }
 
@@ -191,7 +190,6 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
     if (creator.pending) return;
     setCreating(false);
     setNewName("");
-    setNewKind(null);
     if (!keepNotice) setCreateNotice(null);
     document.getElementById(`${ids}category`)?.focus();
   }
@@ -314,7 +312,7 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
                     }
                   }}
                   aria-describedby={!touched && suggested ? `${ids}suggested` : undefined}
-                  groups={categoryGroups({ copy, categories, only: refund ? "EXPENSE" : undefined, newLabel: extra.newCategoryOption })}
+                  groups={categoryGroups({ copy, categories, only: createKind, required: refund, newLabel: extra.newCategoryOption })}
                 />
                 {!touched && suggested && <span id={`${ids}suggested`} className="hint">{copy.suggestedCategory}</span>}
               </div>
@@ -338,16 +336,7 @@ function MovementForm({ userId, locale, today, accounts, categories: loaded, onS
                       value={newName} onChange={(event) => setNewName(event.target.value)}
                     />
                   </div>
-                  {refund ? (
-                    <p className="hint">{extra.newCategoryType}: {copy.kinds.EXPENSE}</p>
-                  ) : (
-                    <Segmented
-                      legend={extra.newCategoryType}
-                      value={createKind}
-                      onChange={(value) => setNewKind(value as "EXPENSE" | "INCOME")}
-                      options={[{ value: "EXPENSE", label: copy.kinds.EXPENSE }, { value: "INCOME", label: copy.kinds.INCOME }]}
-                    />
-                  )}
+                  <p className="hint">{extra.newCategoryType}: {copy.kinds[createKind]}</p>
                   <div className="form-actions">
                     <button className="button button-solid" type="button" disabled={creator.pending} onClick={() => void createCategory()}>
                       {creator.pending ? copy.saving : extra.newCategoryCreate}

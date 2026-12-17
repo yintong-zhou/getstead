@@ -10,10 +10,13 @@ import { Reader } from "./validate.ts";
 type Client = Prisma.TransactionClient;
 export type RuleDto = RuleRow;
 
-/** Rules that point at an archived category are ignored, so an archived category is never suggested. */
-async function activeRules(client: Client, userId: string): Promise<RuleRow[]> {
+/**
+ * Rules that point at an archived category are ignored, so an archived category is never suggested.
+ * With a `kind`, rules pointing at a category of the other kind are ignored too.
+ */
+async function activeRules(client: Client, userId: string, kind: CategoryKindName | null): Promise<RuleRow[]> {
   return client.categoryRule.findMany({
-    where: { userId, category: { archivedAt: null } },
+    where: { userId, category: { archivedAt: null, ...(kind ? { kind } : {}) } },
     select: { id: true, phrase: true, categoryId: true },
   });
 }
@@ -37,11 +40,12 @@ async function recentHistory(client: Client, userId: string): Promise<HistoryRow
 }
 
 /**
- * Rules first; when none matches, the category the user usually gives to similar descriptions of
- * `kind` (any kind when null). `rule` is null when the suggestion comes from the history.
+ * Rules first; when none matches, the category the user usually gives to similar descriptions.
+ * Both only consider categories of `kind` (any kind when null), so an expense never gets an income
+ * category or the other way round. `rule` is null when the suggestion comes from the history.
  */
 export async function suggestCategory(client: Client, userId: string, description: string, kind: CategoryKindName | null) {
-  const rule = matchRule(description, await activeRules(client, userId));
+  const rule = matchRule(description, await activeRules(client, userId, kind));
   if (rule) return { categoryId: rule.categoryId, rule };
   return { categoryId: suggestFromHistory(description, kind, await recentHistory(client, userId)), rule: null };
 }

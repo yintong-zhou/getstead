@@ -928,6 +928,13 @@ test("category history: same user and kind only, and a rule still wins", async (
   assert.equal(saved.categoryId, food.id);
   await createRule(user, { phrase: "esselunga", categoryId: fun.id });
   assert.equal((await suggest(user, "esselunga via roma", "EXPENSE")).categoryId, fun.id);
+
+  // A rule of the other kind is skipped, even when it is the longest match.
+  await createRule(user, { phrase: "esselunga rimborso", categoryId: salary.id });
+  assert.equal((await suggest(user, "Esselunga rimborso", "EXPENSE")).categoryId, fun.id, "an expense never gets an income rule");
+  assert.equal((await suggest(user, "Esselunga rimborso", "INCOME")).categoryId, salary.id);
+  const automatic = await createMovement(user, { accountId: checking.id, bookingDate: "2026-11-04", description: "Esselunga rimborso", amountCents: -500 });
+  assert.equal(automatic.categoryId, fun.id);
 });
 
 test("transfers pair across accounts and months, are excluded from totals, and unpair atomically", async () => {
